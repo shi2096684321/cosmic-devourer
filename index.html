@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>寰宇吞噬体 - Cosmic Devourer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            background: #000011;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #gameUI {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        #playerInfo {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 18px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            pointer-events: auto;
+        }
+
+        #skills {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .skill-btn {
+            padding: 10px 15px;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            border: 1px solid #4CAF50;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .skill-btn:hover {
+            background: rgba(76, 175, 80, 0.3);
+        }
+
+        #minimap {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 150px;
+            height: 150px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #4CAF50;
+            border-radius: 5px;
+            pointer-events: auto;
+        }
+
+        #dangerIndicator {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 100px;
+            height: 100px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #f44336;
+            border-radius: 50%;
+            pointer-events: auto;
+        }
+
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            pointer-events: auto;
+        }
+
+        #startScreen h1 {
+            color: #4CAF50;
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(76, 175, 80, 0.5);
+        }
+
+        #startScreen p {
+            color: white;
+            font-size: 18px;
+            margin-bottom: 40px;
+        }
+
+        #startBtn, #restartBtn {
+            padding: 15px 30px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        #startBtn:hover, #restartBtn:hover {
+            background: #45a049;
+            transform: scale(1.05);
+        }
+
+        #gameOverScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            pointer-events: auto;
+        }
+
+        #gameOverScreen h2 {
+            color: #f44336;
+            font-size: 36px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(244, 67, 54, 0.5);
+        }
+
+        #finalScore {
+            color: white;
+            font-size: 24px;
+            margin-bottom: 40px;
+        }
+
+        @media (max-width: 768px) {
+            #playerInfo {
+                font-size: 14px;
+                padding: 5px;
+            }
+            
+            .skill-btn {
+                padding: 5px 10px;
+                font-size: 12px;
+            }
+            
+            #minimap {
+                width: 100px;
+                height: 100px;
+            }
+            
+            #dangerIndicator {
+                width: 80px;
+                height: 80px;
+            }
+            
+            #startScreen h1 {
+                font-size: 36px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="gameUI">
+            <div id="playerInfo">
+                <span id="cmValue">CM: 10</span>
+                <span id="level">等级: 1</span>
+                <span id="eatSpeed">吃球速度: 0.0/秒</span>
+                <span id="spawnInterval">生成间隔: 1000ms</span>
+                <span id="entityCount">星球数量: 0</span>
+                <span id="moveSpeed">移动速度: 5</span>
+            </div>
+            <div id="skills">
+                <button class="skill-btn" id="skill1">Q: 冲刺</button>
+                <button class="skill-btn" id="skill2">W: 防护罩</button>
+                <button class="skill-btn" id="skill3">E: 吸引</button>
+            </div>
+            <div id="minimap"></div>
+            <div id="dangerIndicator"></div>
+        </div>
+        <div id="startScreen">
+            <h1>寰宇吞噬体</h1>
+            <p>通过吞噬比你弱小的生物来成长</p>
+            <button id="startBtn">开始游戏</button>
+        </div>
+        <div id="gameOverScreen" style="display: none;">
+            <h2>游戏结束</h2>
+            <p id="finalScore">最终CM: 0</p>
+            <button id="restartBtn">重新开始</button>
+        </div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>

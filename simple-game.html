@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>寰宇吞噬体 - 简化版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            background: #000011;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #playerInfo {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 18px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            z-index: 2;
+        }
+
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        #startScreen h1 {
+            color: #ffcc00;
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(255, 204, 0, 0.8);
+        }
+
+        #startScreen p {
+            color: white;
+            font-size: 18px;
+            margin-bottom: 40px;
+        }
+
+        #startBtn {
+            padding: 15px 30px;
+            background: #ffcc00;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        #startBtn:hover {
+            background: #ffdd33;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="playerInfo">
+            <span id="cmValue">CM: 10</span>
+            <span id="level">等级: 1</span>
+            <span id="eatSpeed">吃球速度: 0.0/秒</span>
+            <span id="spawnInterval">生成间隔: 1000ms</span>
+            <span id="entityCount">星球数量: 0</span>
+        </div>
+        <div id="startScreen">
+            <h1>寰宇吞噬体</h1>
+            <p>你是黄色的球体，点击屏幕移动，吞噬比你小的彩色球体</p>
+            <button id="startBtn">开始游戏</button>
+        </div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <script>
+        class CosmicDevourer {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas')
+                this.engine = Matter.Engine.create({
+                    // 移除重力，确保不会自动下坠
+                    gravity: {
+                        x: 0,
+                        y: 0,
+                        scale: 0
+                    }
+                })
+                this.render = Matter.Render.create({
+                    canvas: this.canvas,
+                    engine: this.engine,
+                    options: {
+                        width: window.innerWidth,
+                        height: window.innerHeight,
+                        wireframes: false,
+                        background: '#000011'
+                    }
+                })
+                
+                this.player = null
+                this.entities = []
+                this.gameRunning = false
+                this.keys = {
+                    ArrowUp: false,
+                    ArrowDown: false,
+                    ArrowLeft: false,
+                    ArrowRight: false
+                }
+                this.lastSpawnTime = 0
+                this.baseSpawnInterval = 1000 // 基础生成间隔
+                this.spawnInterval = this.baseSpawnInterval
+                this.viewWidth = 1 // 视角宽度，初始为1
+                this.eatCount = 0 // 吃球计数
+                this.lastEatTime = Date.now() // 上次吃球时间
+                this.eatSpeed = 0 // 吃球速度（每秒吃球数）
+                this.maxEntitySpeed = 1 // 星球最大速度限制
+                this.init()
+            }
+
+            init() {
+                this.setupCanvas()
+                this.setupEventListeners()
+                Matter.Render.run(this.render)
+            }
+
+            setupCanvas() {
+                this.canvas.width = window.innerWidth
+                this.canvas.height = window.innerHeight
+            }
+
+            setupEventListeners() {
+                window.addEventListener('resize', () => {
+                    this.canvas.width = window.innerWidth
+                    this.canvas.height = window.innerHeight
+                    this.render.options.width = window.innerWidth
+                    this.render.options.height = window.innerHeight
+                })
+
+                this.canvas.addEventListener('click', (e) => {
+                    if (this.player) {
+                        const rect = this.canvas.getBoundingClientRect()
+                        const targetX = e.clientX - rect.left
+                        const targetY = e.clientY - rect.top
+                        this.movePlayer(targetX, targetY)
+                    }
+                })
+
+                // 添加键盘事件监听
+                window.addEventListener('keydown', (e) => {
+                    if (this.keys.hasOwnProperty(e.key)) {
+                        this.keys[e.key] = true
+                    }
+                })
+                
+                window.addEventListener('keyup', (e) => {
+                    if (this.keys.hasOwnProperty(e.key)) {
+                        this.keys[e.key] = false
+                    }
+                })
+
+                document.getElementById('startBtn').addEventListener('click', () => {
+                    document.getElementById('startScreen').style.display = 'none'
+                    this.startGame()
+                })
+            }
+
+            startGame() {
+                this.resetGame()
+                this.createPlayer()
+                this.spawnEntities()
+                this.gameRunning = true
+                this.gameLoop()
+            }
+
+            resetGame() {
+                Matter.World.clear(this.engine.world)
+                Matter.Engine.clear(this.engine)
+                this.entities = []
+                this.player = null
+            }
+
+            createPlayer() {
+                const player = Matter.Bodies.circle(
+                    window.innerWidth / 2,
+                    window.innerHeight / 2,
+                    20,
+                    {
+                        label: 'player',
+                        CM: 10,
+                        speed: 5,
+                        render: {
+                            fillStyle: '#ffcc00',
+                            strokeStyle: '#ffffff',
+                            lineWidth: 4
+                        },
+                        // 调整物理属性，确保点击时能够移动
+                        friction: 0.1,
+                        frictionAir: 0.05
+                    }
+                )
+                player.circleRadius = 20
+                this.player = player
+                this.entities.push(player)
+                Matter.World.add(this.engine.world, player)
+            }
+
+            spawnEntities() {
+                for (let i = 0; i < 30; i++) {
+                    const size = Math.random() * 15 + 5
+                    const CM = size * 0.5
+                    const color = `hsl(${Math.random() * 360}, 70%, 50%)`
+                    const entity = Matter.Bodies.circle(
+                        Math.random() * window.innerWidth,
+                        Math.random() * window.innerHeight,
+                        size,
+                        {
+                            label: 'entity',
+                            CM: CM,
+                            speed: Math.random() * 0.5 + 0.2,
+                            render: {
+                                fillStyle: color,
+                                strokeStyle: '#ffffff',
+                                lineWidth: 1
+                            }
+                        }
+                    )
+                    entity.circleRadius = size
+                    this.entities.push(entity)
+                    Matter.World.add(this.engine.world, entity)
+                }
+            }
+
+            movePlayer(targetX, targetY) {
+                if (!this.player) return
+                
+                const centerX = window.innerWidth / 2
+                const centerY = window.innerHeight / 2
+                
+                // 计算点击位置与中心的偏移
+                const offsetX = targetX - centerX
+                const offsetY = targetY - centerY
+                
+                // 玩家保持在中心
+                Matter.Body.setPosition(this.player, { x: centerX, y: centerY })
+                
+                // 只有当视角变宽时，才会感觉移动速度变慢
+                // 视角越宽，移动时其他物体移动的距离越大，但相对速度感觉更慢
+                const baseMoveMultiplier = 0.1
+                const moveMultiplier = baseMoveMultiplier * this.viewWidth
+                
+                this.entities.forEach(entity => {
+                    if (entity.label === 'entity') {
+                        // 向相反方向移动
+                        const newX = entity.position.x - offsetX * moveMultiplier
+                        const newY = entity.position.y - offsetY * moveMultiplier
+                        Matter.Body.setPosition(entity, { x: newX, y: newY })
+                    }
+                })
+            }
+
+            updateEntities() {
+                this.entities.forEach(entity => {
+                    if (entity.label === 'entity') {
+                        // 其他星球的移动速度与视角宽度关联，视角越宽，移动速度越快
+                        const randomX = (Math.random() - 0.5) * entity.speed * 0.001 * this.viewWidth
+                        const randomY = (Math.random() - 0.5) * entity.speed * 0.001 * this.viewWidth
+                        Matter.Body.applyForce(entity, entity.position, { x: randomX, y: randomY })
+                    }
+                })
+            }
+
+            checkCollisions() {
+                for (let i = 0; i < this.entities.length; i++) {
+                    for (let j = i + 1; j < this.entities.length; j++) {
+                        const bodyA = this.entities[i]
+                        const bodyB = this.entities[j]
+                        
+                        if (!bodyA || !bodyB || !bodyA.position || !bodyB.position) {
+                            continue
+                        }
+                        
+                        const dx = bodyA.position.x - bodyB.position.x
+                        const dy = bodyA.position.y - bodyB.position.y
+                        const distance = Math.sqrt(dx * dx + dy * dy)
+                        
+                        if (distance < (bodyA.circleRadius || 30) + (bodyB.circleRadius || 10)) {
+                            if (bodyA.label === 'player' && bodyB.label === 'entity') {
+                                this.checkDevour(bodyA, bodyB)
+                            } else if (bodyA.label === 'entity' && bodyB.label === 'player') {
+                                this.checkDevour(bodyB, bodyA)
+                            }
+                        }
+                    }
+                }
+            }
+
+            shrinkOtherEntities() {
+                // 缩小其他球的大小（增加缩小比例）
+                this.entities.forEach(entity => {
+                    if (entity.label === 'entity') {
+                        const newRadius = Math.max(2, entity.circleRadius * 0.7)
+                        const scaleFactor = newRadius / entity.circleRadius
+                        Matter.Body.scale(entity, scaleFactor, scaleFactor)
+                        entity.circleRadius = newRadius
+                        entity.CM *= 0.49 // 体积与半径平方成正比
+                    }
+                })
+            }
+
+            increaseView() {
+                // 增加视角，通过调整其他物体的移动速度（增加速度增加比例）
+                this.viewWidth *= 10 // 视角变宽
+                this.entities.forEach(entity => {
+                    if (entity.label === 'entity') {
+                        // 增加移动速度，营造视角变宽的感觉，但不超过最大限制
+                        entity.speed = Math.min(this.maxEntitySpeed, entity.speed * 1.3)
+                    }
+                })
+            }
+
+            checkDevour(eater, prey) {
+                if (eater.CM > prey.CM * 1.15) {
+                    // 增加更多的CM值，使成长更明显
+                    const originalCM = eater.CM
+                    eater.CM += prey.CM * 1
+                    
+                    // 计算新的半径，但限制最大大小
+                    const maxRadius = 50 // 降低最大大小限制
+                    const newRadius = Math.max(20, Math.min(maxRadius, Math.sqrt(eater.CM) * 3))
+                    const originalRadius = eater.circleRadius || 20
+                    const scaleFactor = newRadius / originalRadius
+                    
+                    // 确保缩放因子大于等于1，防止变小，同时限制最大大小
+                    if (scaleFactor >= 1 && newRadius <= maxRadius) {
+                        Matter.Body.scale(eater, scaleFactor, scaleFactor)
+                        eater.circleRadius = newRadius
+                    } else {
+                        // 每次吃球都缩小其他球并增加视角，不只是第一次达到最大值时
+                        this.shrinkOtherEntities()
+                        this.increaseView()
+                    }
+                    
+                    // 更新吃球速度
+                    this.eatCount++
+                    const currentTime = Date.now()
+                    const timeElapsed = (currentTime - this.lastEatTime) / 1000 // 转换为秒
+                    
+                    if (timeElapsed > 0) {
+                        this.eatSpeed = this.eatCount / timeElapsed
+                        
+                        // 计算当前星球数量（排除玩家）
+                        const entityCount = this.entities.filter(entity => entity.label === 'entity').length
+                        
+                        // 根据吃球速度和当前星球数量调整生成间隔
+                        // 吃的越快生成的越快，星球数量越少生成的越快
+                        const speedFactor = 1 + this.eatSpeed * 0.1
+                        const countFactor = Math.max(0.5, 1 / (1 + (30 - entityCount) * 0.05)) // 星球数量越少，因子越大
+                        
+                        this.spawnInterval = Math.max(300, this.baseSpawnInterval / (speedFactor * countFactor))
+                    }
+                    
+                    this.lastEatTime = currentTime
+                    
+                    try {
+                        Matter.World.remove(this.engine.world, prey)
+                        const index = this.entities.indexOf(prey)
+                        if (index > -1) {
+                            this.entities.splice(index, 1)
+                        }
+                    } catch (error) {
+                        console.error('移除实体错误:', error)
+                    }
+                    
+                    this.updatePlayerInfo()
+                }
+            }
+
+            updatePlayerInfo() {
+                document.getElementById('cmValue').textContent = `CM: ${Math.round(this.player.CM)}`
+                const level = Math.floor(this.player.CM / 50) + 1
+                document.getElementById('level').textContent = `等级: ${level}`
+                
+                // 计算当前星球数量（排除玩家）
+                const entityCount = this.entities.filter(entity => entity.label === 'entity').length
+                
+                // 显示吃球速度、生成间隔和当前星球数量
+                document.getElementById('eatSpeed').textContent = `吃球速度: ${this.eatSpeed.toFixed(1)}/秒`
+                document.getElementById('spawnInterval').textContent = `生成间隔: ${Math.round(this.spawnInterval)}ms`
+                document.getElementById('entityCount').textContent = `星球数量: ${entityCount}`
+            }
+
+            handleKeyboardMovement() {
+                if (!this.player) return
+                
+                const centerX = window.innerWidth / 2
+                const centerY = window.innerHeight / 2
+                let targetX = centerX
+                let targetY = centerY
+                
+                // 键盘移动距离保持不变，视角变宽的效果通过movePlayer中的逻辑实现
+                const baseMoveDistance = 50
+                
+                // 计算移动方向
+                if (this.keys.ArrowUp) targetY -= baseMoveDistance
+                if (this.keys.ArrowDown) targetY += baseMoveDistance
+                if (this.keys.ArrowLeft) targetX -= baseMoveDistance
+                if (this.keys.ArrowRight) targetX += baseMoveDistance
+                
+                // 如果有移动
+                if (targetX !== centerX || targetY !== centerY) {
+                    this.movePlayer(targetX, targetY)
+                }
+            }
+
+            gameLoop() {
+                if (!this.gameRunning) return
+
+                try {
+                    // 处理键盘移动
+                    this.handleKeyboardMovement()
+                    
+                    // 确保玩家始终在屏幕中心
+                    if (this.player) {
+                        const centerX = window.innerWidth / 2
+                        const centerY = window.innerHeight / 2
+                        Matter.Body.setPosition(this.player, { x: centerX, y: centerY })
+                    }
+                    
+                    // 检查并刷新新星球
+                    this.checkAndSpawnEntities()
+                    
+                    this.updateEntities()
+                    this.checkCollisions()
+                    Matter.Engine.update(this.engine)
+                } catch (error) {
+                    console.error('游戏循环错误:', error)
+                }
+                
+                requestAnimationFrame(() => this.gameLoop())
+            }
+
+            checkAndSpawnEntities() {
+                if (!this.player) return
+                
+                const currentTime = Date.now()
+                
+                // 每1秒生成一次新星球
+                if (currentTime - this.lastSpawnTime >= this.spawnInterval) {
+                    this.lastSpawnTime = currentTime
+                    
+                    // 每次生成3个新星球
+                    for (let i = 0; i < 3; i++) {
+                        const size = Math.random() * 15 + 5
+                        const CM = size * 0.5
+                        const color = `hsl(${Math.random() * 360}, 70%, 50%)`
+                        
+                        // 在玩家周围的屏幕外生成，视角越宽，生成范围越大
+                        const playerX = this.player.position.x
+                        const playerY = this.player.position.y
+                        
+                        // 随机生成在玩家周围的屏幕外位置，视角越宽，距离越远
+                        let x, y
+                        const angle = Math.random() * Math.PI * 2
+                        const distance = 500 * this.viewWidth + Math.random() * 500 * this.viewWidth
+                        
+                        x = playerX + Math.cos(angle) * distance
+                        y = playerY + Math.sin(angle) * distance
+                        
+                        const entity = Matter.Bodies.circle(
+                            x,
+                            y,
+                            size,
+                            {
+                                label: 'entity',
+                                CM: CM,
+                                speed: Math.min(this.maxEntitySpeed, (Math.random() * 0.5 + 0.2) * this.viewWidth), // 视角越宽，速度越快，但不超过最大限制
+                                render: {
+                                    fillStyle: color,
+                                    strokeStyle: '#ffffff',
+                                    lineWidth: 1
+                                }
+                            }
+                        )
+                        entity.circleRadius = size
+                        this.entities.push(entity)
+                        Matter.World.add(this.engine.world, entity)
+                    }
+                }
+            }
+        }
+
+        window.onload = () => {
+            new CosmicDevourer()
+        }
+    </script>
+</body>
+</html>
