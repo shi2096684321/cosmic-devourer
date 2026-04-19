@@ -1,5 +1,6 @@
 import './style.css'
 import { Engine, Render, Bodies, World, Vector } from 'matter-js'
+import gameRules from '../game_rules.js'
 
 class CosmicDevourer {
   constructor() {
@@ -36,13 +37,13 @@ class CosmicDevourer {
       ArrowRight: false
     }
     this.lastSpawnTime = 0
-    this.baseSpawnInterval = 1000 // 基础生成间隔
+    this.baseSpawnInterval = gameRules.entities.spawnInterval // 基础生成间隔
     this.spawnInterval = this.baseSpawnInterval
-    this.viewWidth = 1 // 视角宽度，初始为1
+    this.viewWidth = gameRules.view.initialViewWidth // 视角宽度，初始为1
     this.eatCount = 0 // 吃球计数
     this.lastEatTime = Date.now() // 上次吃球时间
     this.eatSpeed = 0 // 吃球速度（每秒吃球数）
-    this.maxEntitySpeed = 1 // 星球最大速度限制
+    this.maxEntitySpeed = gameRules.movement.maxEntitySpeed // 星球最大速度限制
     this.init()
   }
 
@@ -121,6 +122,7 @@ class CosmicDevourer {
     this.createPlayer()
     this.spawnEntities()
     this.gameRunning = true
+    this.updatePlayerInfo() // 初始化显示数据
     this.gameLoop()
   }
 
@@ -134,11 +136,11 @@ class CosmicDevourer {
     const player = Bodies.circle(
       window.innerWidth / 2,
       window.innerHeight / 2,
-      25,
+      gameRules.player.initialRadius,
       {
         label: 'player',
-        CM: 10,
-        speed: 2,
+        CM: gameRules.player.initialRadius * gameRules.devour.radiusToCmFactor,
+        speed: gameRules.player.initialSpeed,
         render: {
           fillStyle: '#ffcc00',
           strokeStyle: '#ffffff',
@@ -149,16 +151,18 @@ class CosmicDevourer {
         attractCooldown: 0
       }
     )
-    player.circleRadius = 25
+    player.circleRadius = gameRules.player.initialRadius
+    // 确保 speed 属性直接设置在 player 对象上
+    player.speed = gameRules.player.initialSpeed
     this.player = player
     this.entities.push(player)
     Matter.World.add(this.engine.world, player)
   }
 
   spawnEntities() {
-    for (let i = 0; i < 50; i++) {
-      const size = Math.random() * 15 + 5
-      const CM = size * 0.5
+    for (let i = 0; i < gameRules.entities.initialCount; i++) {
+      const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
+      const CM = size * gameRules.devour.radiusToCmFactor
       const color = `hsl(${Math.random() * 360}, 70%, 50%)`
       const entity = Bodies.circle(
         Math.random() * window.innerWidth,
@@ -181,9 +185,9 @@ class CosmicDevourer {
     }
 
     // 生成一些更大的掠食者
-    for (let i = 0; i < 5; i++) {
-      const size = Math.random() * 20 + 25
-      const CM = size * 0.5
+    for (let i = 0; i < gameRules.entities.initialPredatorCount; i++) {
+      const size = Math.random() * (gameRules.entities.maxPredatorSize - gameRules.entities.minPredatorSize) + gameRules.entities.minPredatorSize
+      const CM = size * gameRules.devour.radiusToCmFactor
       const color = `hsl(${Math.random() * 60 + 180}, 70%, 50%)`
       const predator = Bodies.circle(
         Math.random() * window.innerWidth,
@@ -219,10 +223,11 @@ class CosmicDevourer {
     // 玩家保持在中心
     Matter.Body.setPosition(this.player, { x: centerX, y: centerY })
     
-    // 随着镜头拉宽，玩家速度看起来变慢，但实际速度保持不变
-    // 视角越宽，moveMultiplier 越小，其他物体移动的距离越小，看起来玩家移动速度变慢
-    const baseMoveMultiplier = 0.1
-    const moveMultiplier = baseMoveMultiplier * (2 / this.viewWidth) // 与视角宽度成反比
+    // 基础速度
+    const baseMoveMultiplier = gameRules.movement.baseMoveMultiplier
+    const baseSpeed = this.player.speed || gameRules.player.initialSpeed
+    // 移动速度与视角宽度成正比，确保视角变宽时移动速度也相应增加
+    const moveMultiplier = baseMoveMultiplier * baseSpeed * this.viewWidth
     
     this.entities.forEach(entity => {
       if (entity.label === 'entity' || entity.label === 'predator') {
@@ -235,7 +240,19 @@ class CosmicDevourer {
   }
 
   updateEntities() {
-    // 移除其他星球的移动逻辑，只允许玩家移动
+    // 让其他小球随机移动
+    this.entities.forEach(entity => {
+      if (entity.label === 'entity' || entity.label === 'predator') {
+        // 随机改变移动方向
+        if (Math.random() < 0.001) { // 0.1% 的概率改变方向，降低频率
+          const angle = Math.random() * Math.PI * 2
+          const speed = 0.5 // 增加速度到 0.5
+          const vx = Math.cos(angle) * speed
+          const vy = Math.sin(angle) * speed
+          Matter.Body.setVelocity(entity, { x: vx, y: vy })
+        }
+      }
+    })
 
     // 更新技能冷却
     if (this.player) {
@@ -285,11 +302,11 @@ class CosmicDevourer {
     // 缩小其他球的大小（增加缩小比例）
     this.entities.forEach(entity => {
       if (entity.label === 'entity' || entity.label === 'predator') {
-        const newRadius = Math.max(2, entity.circleRadius * 0.7)
+        const newRadius = Math.max(2, entity.circleRadius * gameRules.other.entityShrinkFactor)
         const scaleFactor = newRadius / entity.circleRadius
         Matter.Body.scale(entity, scaleFactor, scaleFactor)
         entity.circleRadius = newRadius
-        entity.CM *= 0.49 // 体积与半径平方成正比
+        entity.CM *= scaleFactor // 保持 CM 与半径成正比
       }
     })
   }
@@ -299,7 +316,7 @@ class CosmicDevourer {
     const oldViewWidth = this.viewWidth
     
     // 大幅降低镜头拉宽的速度，实现更渐进的视角变化
-    this.viewWidth = Math.min(this.viewWidth * 1.05, 10) // 视角变宽，但限制最大值为10，大幅降低增长速率
+    this.viewWidth = Math.min(this.viewWidth * gameRules.view.viewGrowthRate, gameRules.view.maxViewWidth) // 视角变宽，但限制最大值，大幅降低增长速率
     
     const scaleFactor = oldViewWidth / this.viewWidth // 计算缩放因子
     
@@ -310,7 +327,7 @@ class CosmicDevourer {
         const sizeScaleFactor = newRadius / entity.circleRadius
         Matter.Body.scale(entity, sizeScaleFactor, sizeScaleFactor)
         entity.circleRadius = newRadius
-        entity.CM *= sizeScaleFactor * sizeScaleFactor // 体积与半径平方成正比
+        entity.CM *= sizeScaleFactor // 保持 CM 与半径成正比
         
         // 调整物体位置，保持相对距离不变
         const dx = entity.position.x - window.innerWidth / 2
@@ -326,15 +343,17 @@ class CosmicDevourer {
   }
 
   checkDevour(eater, prey) {
-    if (eater.CM > prey.CM * 1.15) {
+    if (eater.CM > prey.CM * gameRules.devour.sizeRatio) {
       // 降低体积增长速率，使增长更缓慢
       const originalCM = eater.CM
-      eater.CM += prey.CM * 0.3 // 只添加所吃球CM值的30%
+      eater.CM += prey.CM * gameRules.devour.cmGainFactor // 只添加所吃球CM值的一定比例
       
-      // 计算新的半径，但限制最大大小
-      const maxRadius = 50 // 降低最大大小限制
-      const newRadius = Math.max(20, Math.min(maxRadius, Math.sqrt(eater.CM) * 3))
-      const originalRadius = eater.circleRadius || 20
+      // 根据等级计算新的半径
+      const maxRadius = gameRules.player.maxRadius // 最大大小限制
+      const level = Math.floor(eater.CM / gameRules.levels.cmPerLevel) + 1
+      const levelBasedRadius = gameRules.player.initialRadius + (level - 1) * gameRules.levels.radiusPerLevel
+      const newRadius = Math.min(maxRadius, levelBasedRadius)
+      const originalRadius = eater.circleRadius || gameRules.player.initialRadius
       const scaleFactor = newRadius / originalRadius
       
       // 确保缩放因子大于等于1，防止变小，同时限制最大大小
@@ -343,7 +362,7 @@ class CosmicDevourer {
         eater.circleRadius = newRadius
       } else {
         // 只有当视角还没有达到最大值时，才缩小其他球并增加视角
-        if (this.viewWidth < 10) {
+        if (this.viewWidth < gameRules.view.maxViewWidth) {
           this.shrinkOtherEntities()
           this.increaseView()
         }
@@ -365,7 +384,7 @@ class CosmicDevourer {
         const speedFactor = 1 + this.eatSpeed * 0.1
         const countFactor = Math.max(0.5, 1 / (1 + (30 - entityCount) * 0.05)) // 星球数量越少，因子越大
         
-        this.spawnInterval = Math.max(300, this.baseSpawnInterval / (speedFactor * countFactor))
+        this.spawnInterval = Math.max(gameRules.entities.minSpawnInterval, this.baseSpawnInterval / (speedFactor * countFactor))
       }
       
       this.lastEatTime = currentTime
@@ -390,18 +409,23 @@ class CosmicDevourer {
   }
 
   checkPredatorCollision(player, predator) {
-    if (predator.CM > player.CM * 1.15) {
-      if (!player.shield) {
-        this.gameOver()
+    try {
+      if (predator.CM > player.CM * gameRules.devour.sizeRatio) {
+        if (!player.shield) {
+          this.gameOver()
+        }
+      } else {
+        this.checkDevour(player, predator)
       }
-    } else {
-      this.checkDevour(player, predator)
+    } catch (error) {
+      console.error('掠食者碰撞错误:', error)
+      this.gameOver()
     }
   }
 
   spawnSmallEntity() {
-    const size = Math.random() * 15 + 5
-    const CM = size * 0.5
+    const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
+    const CM = size * gameRules.devour.radiusToCmFactor
     const color = `hsl(${Math.random() * 360}, 70%, 50%)`
     const entity = Bodies.circle(
       Math.random() * window.innerWidth,
@@ -433,10 +457,10 @@ class CosmicDevourer {
           if (velocity > 0) {
             const direction = Matter.Vector.normalise(this.player.velocity)
             Matter.Body.applyForce(this.player, this.player.position, {
-              x: direction.x * 0.05,
-              y: direction.y * 0.05
+              x: direction.x * gameRules.skills.dash.force,
+              y: direction.y * gameRules.skills.dash.force
             })
-            this.player.dashCooldown = 60
+            this.player.dashCooldown = gameRules.skills.dash.cooldown
           }
         }
         break
@@ -446,23 +470,23 @@ class CosmicDevourer {
           if (this.player) {
             this.player.shield = false
           }
-        }, 3000)
+        }, gameRules.skills.shield.duration)
         break
       case 'attract':
         if (this.player.attractCooldown === 0) {
           this.entities.forEach(entity => {
-            if (entity.label === 'entity' && entity.CM < this.player.CM * 1.15) {
+            if (entity.label === 'entity' && entity.CM < this.player.CM * gameRules.devour.sizeRatio) {
               const dx = this.player.position.x - entity.position.x
               const dy = this.player.position.y - entity.position.y
               const distance = Math.sqrt(dx * dx + dy * dy)
-              if (distance < 200) {
-                const forceX = (dx / distance) * 0.002
-                const forceY = (dy / distance) * 0.002
+              if (distance < gameRules.skills.attract.range) {
+                const forceX = (dx / distance) * gameRules.skills.attract.force
+                const forceY = (dy / distance) * gameRules.skills.attract.force
                 Matter.Body.applyForce(entity, entity.position, { x: forceX, y: forceY })
               }
             }
           })
-          this.player.attractCooldown = 120
+          this.player.attractCooldown = gameRules.skills.attract.cooldown
         }
         break
     }
@@ -470,7 +494,7 @@ class CosmicDevourer {
 
   updatePlayerInfo() {
     document.getElementById('cmValue').textContent = `CM: ${Math.round(this.player.CM)}`
-    const level = Math.floor(this.player.CM / 50) + 1
+    const level = Math.floor(this.player.CM / gameRules.levels.cmPerLevel) + 1
     document.getElementById('level').textContent = `等级: ${level}`
     
     // 计算当前星球数量（排除玩家）
@@ -480,7 +504,9 @@ class CosmicDevourer {
     document.getElementById('eatSpeed').textContent = `吃球速度: ${this.eatSpeed.toFixed(1)}/秒`
     document.getElementById('spawnInterval').textContent = `生成间隔: ${Math.round(this.spawnInterval)}ms`
     document.getElementById('entityCount').textContent = `星球数量: ${entityCount}`
-    document.getElementById('moveSpeed').textContent = `移动速度: ${this.player.speed}`
+    // 确保移动速度正确显示
+    const moveSpeed = this.player.speed || gameRules.player.initialSpeed
+    document.getElementById('moveSpeed').textContent = `移动速度: ${moveSpeed}`
   }
 
   gameOver() {
@@ -498,7 +524,7 @@ class CosmicDevourer {
     let targetY = centerY
     
     // 键盘移动距离保持不变，视角变宽的效果通过movePlayer中的逻辑实现
-    const baseMoveDistance = 50
+    const baseMoveDistance = gameRules.movement.baseMoveDistance
     
     // 计算移动方向
     if (this.keys.ArrowUp) targetY -= baseMoveDistance
@@ -522,11 +548,11 @@ class CosmicDevourer {
       this.lastSpawnTime = currentTime
       
       // 生成数量与视角宽度成正比，视角越宽生成越多
-      const spawnCount = Math.max(3, Math.floor(3 * this.viewWidth))
+      const spawnCount = Math.max(gameRules.entities.spawnCountBase, Math.floor(gameRules.entities.spawnCountBase * this.viewWidth))
       
       for (let i = 0; i < spawnCount; i++) {
-        const size = Math.random() * 15 + 5
-        const CM = size * 0.5
+        const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
+        const CM = size * gameRules.devour.radiusToCmFactor
         const color = `hsl(${Math.random() * 360}, 70%, 50%)`
         
         // 在玩家周围的屏幕外生成，视角越宽，生成范围越大
