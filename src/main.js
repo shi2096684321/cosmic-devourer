@@ -29,6 +29,13 @@ class CosmicDevourer {
       }
     })
     
+    // 预加载图片
+    this.loadedImages = {}
+    this.preloadImages()
+    
+    // 添加自定义渲染回调
+    this.setupCustomRender()
+    
     this.player = null
     this.entities = []
     this.gameRunning = false
@@ -168,6 +175,108 @@ class CosmicDevourer {
     })
   }
 
+  preloadImages() {
+    const entityConfig = gameRules.appearance.entity
+    const predatorConfig = gameRules.appearance.predator
+    const playerConfig = gameRules.appearance.player
+    
+    const loadImage = (path) => {
+      if (!this.loadedImages[path]) {
+        const img = new Image()
+        img.crossOrigin = 'anonymous'
+        img.onload = () => {
+          console.log(`图片加载成功: ${path}`)
+        }
+        img.onerror = (err) => {
+          console.error(`图片加载失败: ${path}`, err)
+        }
+        img.src = path
+        this.loadedImages[path] = img
+      }
+    }
+    
+    if (entityConfig.useImage) {
+      loadImage(entityConfig.imagePath)
+    }
+    
+    if (predatorConfig.useImage) {
+      loadImage(predatorConfig.imagePath)
+    }
+    
+    if (playerConfig.useImage) {
+      loadImage(playerConfig.imagePath)
+    }
+  }
+
+  setupCustomRender() {
+    const self = this
+    let debugLogged = false
+    
+    // 保存原始渲染函数
+    const originalAfterRender = this.render.afterRender
+    
+    this.render.afterRender = function() {
+      // 调用原始渲染
+      if (originalAfterRender) {
+        originalAfterRender.call(this)
+      }
+      
+      // 自定义渲染带圆形裁剪的图片
+      const ctx = self.render.context
+      
+      // 调试信息（只输出一次）
+      if (!debugLogged && self.entities.length > 0) {
+        debugLogged = true
+        console.log('实体数量:', self.entities.length)
+        console.log('图片缓存:', self.loadedImages)
+        console.log('实体示例:', self.entities[0])
+      }
+      
+      self.entities.forEach(entity => {
+        if (!entity.position || !entity.circleRadius) return
+        
+        let config = null
+        if (entity.label === 'entity') {
+          config = gameRules.appearance.entity
+        } else if (entity.label === 'predator') {
+          config = gameRules.appearance.predator
+        } else if (entity.label === 'player') {
+          config = gameRules.appearance.player
+        }
+        
+        if (config && config.useImage) {
+          const img = self.loadedImages[config.imagePath]
+          if (img) {
+            if (!img.complete) {
+              return
+            }
+            
+            const radius = entity.circleRadius
+            const x = entity.position.x
+            const y = entity.position.y
+            
+            ctx.save()
+            
+            ctx.beginPath()
+            ctx.arc(x, y, radius, 0, Math.PI * 2)
+            ctx.clip()
+            
+            const scale = radius * 2 / Math.min(config.imageWidth, config.imageHeight)
+            const imageWidth = config.imageWidth * scale
+            const imageHeight = config.imageHeight * scale
+            
+            const offsetX = (imageWidth - radius * 2) / 2
+            const offsetY = (imageHeight - radius * 2) / 2
+            
+            ctx.drawImage(img, x - radius - offsetX, y - radius - offsetY, imageWidth, imageHeight)
+            
+            ctx.restore()
+          }
+        }
+      })
+    }
+  }
+
   startGame() {
     this.resetGame()
     this.createPlayer()
@@ -184,6 +293,7 @@ class CosmicDevourer {
   }
 
   createPlayer() {
+    const playerConfig = gameRules.appearance.player
     const player = Bodies.circle(
       window.innerWidth / 2,
       window.innerHeight / 2,
@@ -192,10 +302,10 @@ class CosmicDevourer {
         label: 'player',
         CM: gameRules.player.initialRadius * gameRules.devour.radiusToCmFactor,
         speed: gameRules.player.initialSpeed,
-        render: {
-          fillStyle: '#ffcc00',
-          strokeStyle: '#ffffff',
-          lineWidth: 4
+        render: playerConfig.useImage ? {} : {
+          fillStyle: playerConfig.fillStyle,
+          strokeStyle: playerConfig.strokeStyle,
+          lineWidth: playerConfig.lineWidth
         },
         shield: false,
         dashCooldown: 0,
@@ -222,10 +332,13 @@ class CosmicDevourer {
   }
 
   spawnEntities() {
+    const entityConfig = gameRules.appearance.entity
+    
     for (let i = 0; i < gameRules.entities.initialCount; i++) {
       const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
       const CM = size * gameRules.devour.radiusToCmFactor
-      const color = `hsl(${Math.random() * 360}, 70%, 50%)`
+      const hue = Math.random() * (entityConfig.hueMax - entityConfig.hueMin) + entityConfig.hueMin
+      const color = `hsl(${hue}, ${entityConfig.saturation}%, ${entityConfig.lightness}%)`
       const spawnPos = this.getSpawnPosition()
       const entity = Bodies.circle(
         spawnPos.x,
@@ -234,7 +347,7 @@ class CosmicDevourer {
         {
           label: 'entity',
           CM: CM,
-          render: {
+          render: entityConfig.useImage ? {} : {
             fillStyle: color,
             strokeStyle: '#ffffff',
             lineWidth: 1
@@ -260,10 +373,13 @@ class CosmicDevourer {
     }
 
     // 生成一些更大的掠食者
+    const predatorConfig = gameRules.appearance.predator
+    
     for (let i = 0; i < gameRules.entities.initialPredatorCount; i++) {
       const size = Math.random() * (gameRules.entities.maxPredatorSize - gameRules.entities.minPredatorSize) + gameRules.entities.minPredatorSize
       const CM = size * gameRules.devour.radiusToCmFactor
-      const color = `hsl(${Math.random() * 60 + 180}, 70%, 50%)`
+      const hue = Math.random() * (predatorConfig.hueMax - predatorConfig.hueMin) + predatorConfig.hueMin
+      const color = `hsl(${hue}, ${predatorConfig.saturation}%, ${predatorConfig.lightness}%)`
       const spawnPos = this.getSpawnPosition()
       const predator = Bodies.circle(
         spawnPos.x,
@@ -272,7 +388,7 @@ class CosmicDevourer {
         {
           label: 'predator',
           CM: CM,
-          render: {
+          render: predatorConfig.useImage ? {} : {
             fillStyle: color,
             strokeStyle: '#ff0000',
             lineWidth: 2
@@ -603,9 +719,12 @@ class CosmicDevourer {
   }
 
   spawnSmallEntity() {
+    const entityConfig = gameRules.appearance.entity
+    
     const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
     const CM = size * gameRules.devour.radiusToCmFactor
-    const color = `hsl(${Math.random() * 360}, 70%, 50%)`
+    const hue = Math.random() * (entityConfig.hueMax - entityConfig.hueMin) + entityConfig.hueMin
+    const color = `hsl(${hue}, ${entityConfig.saturation}%, ${entityConfig.lightness}%)`
     const spawnPos = this.getSpawnPosition()
     const entity = Bodies.circle(
       spawnPos.x,
@@ -614,7 +733,7 @@ class CosmicDevourer {
       {
         label: 'entity',
         CM: CM,
-        render: {
+        render: entityConfig.useImage ? {} : {
           fillStyle: color,
           strokeStyle: '#ffffff',
           lineWidth: 1
@@ -727,6 +846,12 @@ class CosmicDevourer {
     // 如果有移动
     if (targetX !== centerX || targetY !== centerY) {
       this.movePlayer(targetX, targetY)
+      this.moveDirection = {
+        x: targetX - centerX,
+        y: targetY - centerY
+      }
+    } else {
+      this.moveDirection = null
     }
   }
 
@@ -742,10 +867,13 @@ class CosmicDevourer {
       // 生成数量与视角宽度成正比，视角越宽生成越多
       const spawnCount = Math.max(gameRules.entities.spawnCountBase, Math.floor(gameRules.entities.spawnCountBase * this.viewWidth))
       
+      const entityConfig = gameRules.appearance.entity
+      
       for (let i = 0; i < spawnCount; i++) {
         const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
         const CM = size * gameRules.devour.radiusToCmFactor
-        const color = `hsl(${Math.random() * 360}, 70%, 50%)`
+        const hue = Math.random() * (entityConfig.hueMax - entityConfig.hueMin) + entityConfig.hueMin
+        const color = `hsl(${hue}, ${entityConfig.saturation}%, ${entityConfig.lightness}%)`
         
         // 在玩家周围的屏幕外生成，视角越宽，生成范围越大
         const playerX = this.player.position.x
@@ -766,7 +894,7 @@ class CosmicDevourer {
           {
             label: 'entity',
             CM: CM,
-            render: {
+            render: entityConfig.useImage ? {} : {
               fillStyle: color,
               strokeStyle: '#ffffff',
               lineWidth: 1
@@ -813,11 +941,121 @@ class CosmicDevourer {
       this.updateEntities()
       this.checkCollisions()
       Matter.Engine.update(this.engine)
+      
+      // 在 Matter.js 渲染后绘制圆形图片
+      this.renderImages()
     } catch (error) {
       console.error('游戏循环错误:', error)
     }
     
     requestAnimationFrame(() => this.gameLoop())
+  }
+
+  renderImages() {
+    const ctx = this.render.context
+    
+    this.entities.forEach(entity => {
+      if (!entity.position || !entity.circleRadius) return
+      
+      let config = null
+      if (entity.label === 'entity') {
+        config = gameRules.appearance.entity
+      } else if (entity.label === 'predator') {
+        config = gameRules.appearance.predator
+      } else if (entity.label === 'player') {
+        config = gameRules.appearance.player
+      }
+      
+      if (config && config.useImage) {
+        const img = this.loadedImages[config.imagePath]
+        if (img && img.complete) {
+          const radius = entity.circleRadius
+          const x = entity.position.x
+          const y = entity.position.y
+          
+          ctx.save()
+          
+          ctx.beginPath()
+          ctx.arc(x, y, radius, 0, Math.PI * 2)
+          ctx.clip()
+          
+          const scale = radius * 2 / Math.min(config.imageWidth, config.imageHeight)
+          const imageWidth = config.imageWidth * scale
+          const imageHeight = config.imageHeight * scale
+          
+          const offsetX = (imageWidth - radius * 2) / 2
+          const offsetY = (imageHeight - radius * 2) / 2
+          
+          ctx.drawImage(img, x - radius - offsetX, y - radius - offsetY, imageWidth, imageHeight)
+          
+          ctx.restore()
+        }
+      }
+    })
+    
+    // 绘制移动方向箭头
+    this.drawMoveArrow(ctx)
+  }
+
+  drawMoveArrow(ctx) {
+    if (!this.moveDirection || !this.player) return
+    
+    const centerX = window.innerWidth / 2
+    const centerY = window.innerHeight / 2
+    const radius = this.player.circleRadius
+    
+    // 计算箭头方向
+    const dx = this.moveDirection.x
+    const dy = this.moveDirection.y
+    const distance = Math.sqrt(dx * dx + dy * dy)
+    
+    if (distance === 0) return
+    
+    // 箭头从玩家边缘开始
+    const arrowStartX = centerX + (dx / distance) * radius
+    const arrowStartY = centerY + (dy / distance) * radius
+    
+    // 箭头长度
+    const arrowLength = radius * 1.5
+    const arrowEndX = arrowStartX + (dx / distance) * arrowLength
+    const arrowEndY = arrowStartY + (dy / distance) * arrowLength
+    
+    // 箭头宽度
+    const arrowWidth = 8
+    
+    // 计算垂直于箭头方向的向量
+    const perpX = -dy / distance
+    const perpY = dx / distance
+    
+    // 箭头两边的点
+    const leftX = arrowEndX - (dx / distance) * arrowWidth + perpX * arrowWidth
+    const leftY = arrowEndY - (dy / distance) * arrowWidth + perpY * arrowWidth
+    const rightX = arrowEndX - (dx / distance) * arrowWidth - perpX * arrowWidth
+    const rightY = arrowEndY - (dy / distance) * arrowWidth - perpY * arrowWidth
+    
+    ctx.save()
+    
+    // 设置白色半透明样式（更加透明）
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'
+    ctx.lineWidth = 2
+    
+    // 绘制箭头线
+    ctx.beginPath()
+    ctx.moveTo(arrowStartX, arrowStartY)
+    ctx.lineTo(arrowEndX, arrowEndY)
+    ctx.stroke()
+    
+    // 绘制箭头头部
+    ctx.beginPath()
+    ctx.moveTo(arrowEndX, arrowEndY)
+    ctx.lineTo(leftX, leftY)
+    ctx.lineTo(rightX, rightY)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    
+    ctx.restore()
   }
 }
 

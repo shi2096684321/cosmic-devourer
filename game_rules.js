@@ -10,6 +10,45 @@ const gameRules = {
     invincibilityDuration: 5000, // 初始无敌时间（毫秒）
   },
   
+  // 实体外观配置
+  appearance: {
+    // 普通球配置
+    entity: {
+      useImage: true,              // 是否使用图片（true: 使用图片, false: 使用颜色）
+      imagePath: 'src/assets/me.png', // 图片路径（支持 GIF 动图）
+      imageWidth: 40,               // 图片宽度
+      imageHeight: 40,              // 图片高度
+      // 如果不使用图片，则使用以下颜色配置
+      hueMin: 0,                    // 色相最小值
+      hueMax: 360,                  // 色相最大值
+      saturation: 70,               // 饱和度
+      lightness: 50,                // 亮度
+    },
+    // 掠食者配置
+    predator: {
+      useImage: true,              // 是否使用图片
+      imagePath: 'src/assets/me.png', // 图片路径
+      imageWidth: 50,               // 图片宽度
+      imageHeight: 50,              // 图片高度
+      // 如果不使用图片，则使用以下颜色配置
+      hueMin: 180,                  // 色相最小值（蓝绿色调）
+      hueMax: 240,                  // 色相最大值
+      saturation: 70,               // 饱和度
+      lightness: 50,                // 亮度
+    },
+    // 玩家配置
+    player: {
+      useImage: true,              // 是否使用图片
+      imagePath: 'src/assets/me.png',   // 图片路径
+      imageWidth: 40,               // 图片宽度
+      imageHeight: 40,              // 图片高度
+      // 如果不使用图片，则使用以下颜色配置
+      fillStyle: '#ffcc00',         // 填充颜色
+      strokeStyle: '#ffffff',       // 边框颜色
+      lineWidth: 4,                 // 边框宽度
+    }
+  },
+  
   // 等级规则
   levels: {
     initialCmPerLevel: 50,        // 初始每级所需的 CM 值（1-5 级）
