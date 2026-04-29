@@ -4,15 +4,17 @@
 const gameRules = {
   // 玩家初始属性
   player: {
-    initialRadius: 25,        // 初始半径
-    initialSpeed: 0.15,          // 初始移动速度
+    initialRadius: 7,        // 初始半径
+    initialSpeed: 0.2,          // 初始移动速度
     maxRadius: 100,            // 最大半径
+    invincibilityDuration: 5000, // 初始无敌时间（毫秒）
   },
   
   // 等级规则
   levels: {
-    cmPerLevel: 50,           // 每级所需的 CM 值
-    radiusPerLevel: 5,         // 每级增加的半径
+    initialCmPerLevel: 50,        // 初始每级所需的 CM 值（1-5 级）
+    cmPerLevelGrowth: 25,         // 每级增加的 CM 需求
+    radiusPerLevel: 5,            // 每级增加的半径
   },
   
   // 实体生成规则
@@ -23,6 +25,9 @@ const gameRules = {
     maxSize: 20,              // 最大实体大小
     minPredatorSize: 25,      // 最小掠食者大小
     maxPredatorSize: 45,      // 最大掠食者大小
+    minSpeed: 0.2,            // 最小速度
+    maxSpeed: 0.7,            // 最大速度
+    minSpawnDistance: 200,    // 生成时与玩家的最小距离
     spawnInterval: 1000,      // 基础生成间隔（毫秒）
     minSpawnInterval: 300,    // 最小生成间隔（毫秒）
     spawnCountBase: 3,        // 基础生成数量
@@ -30,10 +35,15 @@ const gameRules = {
   
   // 吞噬规则
   devour: {
-    sizeRatio: 1.15,          // 吞噬大小比例（需要比猎物大多少倍）
+    sizeRatio: 1.3,          // 吞噬大小比例（需要比猎物的半径大多少倍）
     cmGainFactor: 0.3,        // CM 增长因子（吞噬后获得猎物 CM 的比例）
     radiusToCmFactor: 2,       // 半径转换为 CM 的系数（CM = radius * radiusToCmFactor）
     cmToRadiusFactor: 0.5,     // CM 转换为半径的系数（radius = CM / radiusToCmFactor）
+  },
+  
+  // 碰撞规则
+  collision: {
+    detectionMode: 'cover',   // 碰撞检测模式：'touch'（接触即触发）、'cover'（覆盖才触发）
   },
   
   // 视角规则
@@ -63,6 +73,7 @@ const gameRules = {
   movement: {
     baseMoveDistance: 50,      // 基础移动距离
     baseMoveMultiplier: 0.1,   // 基础移动乘数
+    moveMultiplier: 2,         // 移动乘数（用于计算实体移动速度）
     maxEntitySpeed: 1,         // 实体最大速度
   },
   

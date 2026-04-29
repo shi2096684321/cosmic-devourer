@@ -4,6 +4,8 @@ import gameRules from '../game_rules.js'
 
 class CosmicDevourer {
   constructor() {
+    this.validateGameRules()
+    
     this.canvas = document.getElementById('gameCanvas')
     this.engine = Engine.create({
       // 移除重力，确保不会自动下坠
@@ -45,6 +47,55 @@ class CosmicDevourer {
     this.eatSpeed = 0 // 吃球速度（每秒吃球数）
     this.maxEntitySpeed = gameRules.movement.maxEntitySpeed // 星球最大速度限制
     this.init()
+  }
+  
+  validateGameRules() {
+    // 验证碰撞检测模式配置
+    if (!['touch', 'cover'].includes(gameRules.collision.detectionMode)) {
+      gameRules.collision.detectionMode = 'touch'
+    }
+    
+    // 确保移动乘数存在
+    if (!gameRules.movement.moveMultiplier) {
+      gameRules.movement.moveMultiplier = 2
+    }
+  }
+
+  // 生成远离玩家的随机位置
+  getSpawnPosition() {
+    const centerX = window.innerWidth / 2
+    const centerY = window.innerHeight / 2
+    
+    // 生成在离玩家最小距离之外的位置
+    const angle = Math.random() * Math.PI * 2
+    const distance = gameRules.entities.minSpawnDistance + Math.random() * 500
+    
+    return {
+      x: centerX + Math.cos(angle) * distance,
+      y: centerY + Math.sin(angle) * distance
+    }
+  }
+
+  // 计算当前等级所需的 CM 值（随着等级提升而增加）
+  getCmPerLevel(currentLevel) {
+    // 每级比上一级多需要 cmPerLevelGrowth 的 CM 值
+    // 例如：1 级需要 50，2 级需要 75，3 级需要 100...
+    return gameRules.levels.initialCmPerLevel + (currentLevel - 1) * gameRules.levels.cmPerLevelGrowth
+  }
+  
+  // 根据当前 CM 值计算等级
+  calculateLevel(cm) {
+    let level = 1
+    let totalCmNeeded = 0
+    let cmForThisLevel = this.getCmPerLevel(level)
+    
+    while (totalCmNeeded + cmForThisLevel <= cm) {
+      totalCmNeeded += cmForThisLevel
+      level++
+      cmForThisLevel = this.getCmPerLevel(level)
+    }
+    
+    return level
   }
 
   init() {
@@ -148,15 +199,26 @@ class CosmicDevourer {
         },
         shield: false,
         dashCooldown: 0,
-        attractCooldown: 0
+        attractCooldown: 0,
+        collisionFilter: {
+          category: 0x0001,
+          mask: 0x0000
+        },
+        isInvincible: true
       }
     )
     player.circleRadius = gameRules.player.initialRadius
-    // 确保 speed 属性直接设置在 player 对象上
     player.speed = gameRules.player.initialSpeed
     this.player = player
     this.entities.push(player)
     Matter.World.add(this.engine.world, player)
+    
+    // 设置无敌时间结束计时器
+    setTimeout(() => {
+      if (this.player) {
+        this.player.isInvincible = false
+      }
+    }, gameRules.player.invincibilityDuration)
   }
 
   spawnEntities() {
@@ -164,22 +226,35 @@ class CosmicDevourer {
       const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
       const CM = size * gameRules.devour.radiusToCmFactor
       const color = `hsl(${Math.random() * 360}, 70%, 50%)`
+      const spawnPos = this.getSpawnPosition()
       const entity = Bodies.circle(
-        Math.random() * window.innerWidth,
-        Math.random() * window.innerHeight,
+        spawnPos.x,
+        spawnPos.y,
         size,
         {
           label: 'entity',
           CM: CM,
-          speed: Math.random() * 0.5 + 0.2,
           render: {
             fillStyle: color,
             strokeStyle: '#ffffff',
             lineWidth: 1
+          },
+          collisionFilter: {
+            category: 0x0002,
+            mask: 0x0000
           }
         }
       )
       entity.circleRadius = size
+      
+      // 设置随机的初始速度
+      const angle = Math.random() * Math.PI * 2
+      const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+      Matter.Body.setVelocity(entity, {
+        x: Math.cos(angle) * speed,
+        y: Math.sin(angle) * speed
+      })
+      
       this.entities.push(entity)
       Matter.World.add(this.engine.world, entity)
     }
@@ -189,22 +264,35 @@ class CosmicDevourer {
       const size = Math.random() * (gameRules.entities.maxPredatorSize - gameRules.entities.minPredatorSize) + gameRules.entities.minPredatorSize
       const CM = size * gameRules.devour.radiusToCmFactor
       const color = `hsl(${Math.random() * 60 + 180}, 70%, 50%)`
+      const spawnPos = this.getSpawnPosition()
       const predator = Bodies.circle(
-        Math.random() * window.innerWidth,
-        Math.random() * window.innerHeight,
+        spawnPos.x,
+        spawnPos.y,
         size,
         {
           label: 'predator',
           CM: CM,
-          speed: Math.random() * 0.8 + 0.5,
           render: {
             fillStyle: color,
             strokeStyle: '#ff0000',
             lineWidth: 2
+          },
+          collisionFilter: {
+            category: 0x0004,
+            mask: 0x0000
           }
         }
       )
       predator.circleRadius = size
+      
+      // 设置随机的初始速度
+      const angle = Math.random() * Math.PI * 2
+      const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+      Matter.Body.setVelocity(predator, {
+        x: Math.cos(angle) * speed,
+        y: Math.sin(angle) * speed
+      })
+      
       this.entities.push(predator)
       Matter.World.add(this.engine.world, predator)
     }
@@ -223,11 +311,12 @@ class CosmicDevourer {
     // 玩家保持在中心
     Matter.Body.setPosition(this.player, { x: centerX, y: centerY })
     
-    // 基础速度
+    // 保持移动速度一致，不受视角宽度影响
+    // 玩家的实际移动速度应该保持不变，只是因为视角变宽而看起来变慢
     const baseMoveMultiplier = gameRules.movement.baseMoveMultiplier
     const baseSpeed = this.player.speed || gameRules.player.initialSpeed
-    // 移动速度与视角宽度成正比，确保视角变宽时移动速度也相应增加
-    const moveMultiplier = baseMoveMultiplier * baseSpeed * this.viewWidth
+    // 使用配置的移动乘数，确保无论等级多高，移动速度都保持一致
+    const moveMultiplier = baseMoveMultiplier * baseSpeed * gameRules.movement.moveMultiplier
     
     this.entities.forEach(entity => {
       if (entity.label === 'entity' || entity.label === 'predator') {
@@ -243,10 +332,11 @@ class CosmicDevourer {
     // 让其他小球随机移动
     this.entities.forEach(entity => {
       if (entity.label === 'entity' || entity.label === 'predator') {
-        // 随机改变移动方向
-        if (Math.random() < 0.001) { // 0.1% 的概率改变方向，降低频率
+        // 随机改变移动方向（增加概率使其更活跃）
+        if (Math.random() < 0.02) {
           const angle = Math.random() * Math.PI * 2
-          const speed = 0.5 // 增加速度到 0.5
+          // 从配置的速度区间中随机取值
+          const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
           const vx = Math.cos(angle) * speed
           const vy = Math.sin(angle) * speed
           Matter.Body.setVelocity(entity, { x: vx, y: vy })
@@ -266,32 +356,100 @@ class CosmicDevourer {
   }
 
   checkCollisions() {
-    // 手动检测碰撞
+    // 1. 检测玩家与其他实体的碰撞
+    for (let i = 0; i < this.entities.length; i++) {
+      const bodyOther = this.entities[i]
+      
+      if (!bodyOther || !bodyOther.position) {
+        continue
+      }
+      
+      if (bodyOther.label !== 'entity' && bodyOther.label !== 'predator') {
+        continue
+      }
+      
+      const dx = this.player.position.x - bodyOther.position.x
+      const dy = this.player.position.y - bodyOther.position.y
+      const distance = Math.sqrt(dx * dx + dy * dy)
+      
+      let shouldCheck = false
+      if (gameRules.collision.detectionMode === 'cover') {
+        const maxRadius = Math.max(this.player.circleRadius || 20, bodyOther.circleRadius || 20)
+        shouldCheck = distance < maxRadius
+      } else {
+        shouldCheck = distance < (this.player.circleRadius || 20) + (bodyOther.circleRadius || 20)
+      }
+      
+      if (shouldCheck) {
+        if (bodyOther.label === 'entity') {
+          if (bodyOther.circleRadius >= this.player.circleRadius * gameRules.devour.sizeRatio) {
+            // 玩家无敌状态下不会被吃掉
+            if (!this.player.shield && !this.player.isInvincible) {
+              this.gameOver()
+            }
+          } else {
+            this.checkDevour(this.player, bodyOther)
+          }
+        } else if (bodyOther.label === 'predator') {
+          this.checkPredatorCollision(this.player, bodyOther)
+        }
+      }
+    }
+    
+    // 2. 检测球与球之间的碰撞（互相吞噬）
     for (let i = 0; i < this.entities.length; i++) {
       for (let j = i + 1; j < this.entities.length; j++) {
         const bodyA = this.entities[i]
         const bodyB = this.entities[j]
         
-        // 确保物体存在且有位置属性
         if (!bodyA || !bodyB || !bodyA.position || !bodyB.position) {
           continue
         }
         
-        // 计算两个物体之间的距离
+        // 跳过玩家
+        if (bodyA.label === 'player' || bodyB.label === 'player') {
+          continue
+        }
+        
         const dx = bodyA.position.x - bodyB.position.x
         const dy = bodyA.position.y - bodyB.position.y
         const distance = Math.sqrt(dx * dx + dy * dy)
         
-        // 检查是否碰撞（距离小于两个半径之和）
-        if (distance < (bodyA.circleRadius || 20) + (bodyB.circleRadius || 20)) {
-          if (bodyA.label === 'player' && bodyB.label === 'entity') {
-            this.checkDevour(bodyA, bodyB)
-          } else if (bodyA.label === 'entity' && bodyB.label === 'player') {
-            this.checkDevour(bodyB, bodyA)
-          } else if (bodyA.label === 'player' && bodyB.label === 'predator') {
-            this.checkPredatorCollision(bodyA, bodyB)
-          } else if (bodyA.label === 'predator' && bodyB.label === 'player') {
-            this.checkPredatorCollision(bodyB, bodyA)
+        let shouldCheck = false
+        if (gameRules.collision.detectionMode === 'cover') {
+          const maxRadius = Math.max(bodyA.circleRadius || 20, bodyB.circleRadius || 20)
+          shouldCheck = distance < maxRadius
+        } else {
+          shouldCheck = distance < (bodyA.circleRadius || 20) + (bodyB.circleRadius || 20)
+        }
+        
+        if (shouldCheck) {
+          // 普通球之间
+          if (bodyA.label === 'entity' && bodyB.label === 'entity') {
+            if (bodyA.circleRadius >= bodyB.circleRadius * gameRules.devour.sizeRatio) {
+              this.checkEntityDevour(bodyA, bodyB)
+            } else if (bodyB.circleRadius >= bodyA.circleRadius * gameRules.devour.sizeRatio) {
+              this.checkEntityDevour(bodyB, bodyA)
+            }
+          }
+          // 掠食者吃普通球
+          else if (bodyA.label === 'predator' && bodyB.label === 'entity') {
+            if (bodyA.circleRadius >= bodyB.circleRadius * gameRules.devour.sizeRatio) {
+              this.checkEntityDevour(bodyA, bodyB)
+            }
+          }
+          else if (bodyA.label === 'entity' && bodyB.label === 'predator') {
+            if (bodyB.circleRadius >= bodyA.circleRadius * gameRules.devour.sizeRatio) {
+              this.checkEntityDevour(bodyB, bodyA)
+            }
+          }
+          // 掠食者之间
+          else if (bodyA.label === 'predator' && bodyB.label === 'predator') {
+            if (bodyA.circleRadius >= bodyB.circleRadius * gameRules.devour.sizeRatio) {
+              this.checkEntityDevour(bodyA, bodyB)
+            } else if (bodyB.circleRadius >= bodyA.circleRadius * gameRules.devour.sizeRatio) {
+              this.checkEntityDevour(bodyB, bodyA)
+            }
           }
         }
       }
@@ -343,75 +501,96 @@ class CosmicDevourer {
   }
 
   checkDevour(eater, prey) {
-    if (eater.CM > prey.CM * gameRules.devour.sizeRatio) {
-      // 降低体积增长速率，使增长更缓慢
-      const originalCM = eater.CM
-      eater.CM += prey.CM * gameRules.devour.cmGainFactor // 只添加所吃球CM值的一定比例
-      
-      // 根据等级计算新的半径
-      const maxRadius = gameRules.player.maxRadius // 最大大小限制
-      const level = Math.floor(eater.CM / gameRules.levels.cmPerLevel) + 1
-      const levelBasedRadius = gameRules.player.initialRadius + (level - 1) * gameRules.levels.radiusPerLevel
-      const newRadius = Math.min(maxRadius, levelBasedRadius)
-      const originalRadius = eater.circleRadius || gameRules.player.initialRadius
-      const scaleFactor = newRadius / originalRadius
-      
-      // 确保缩放因子大于等于1，防止变小，同时限制最大大小
-      if (scaleFactor >= 1 && newRadius <= maxRadius) {
-        Matter.Body.scale(eater, scaleFactor, scaleFactor)
-        eater.circleRadius = newRadius
-      } else {
-        // 只有当视角还没有达到最大值时，才缩小其他球并增加视角
-        if (this.viewWidth < gameRules.view.maxViewWidth) {
-          this.shrinkOtherEntities()
-          this.increaseView()
-        }
+    // 降低体积增长速率，使增长更缓慢
+    const originalCM = eater.CM
+    eater.CM += prey.CM * gameRules.devour.cmGainFactor // 只添加所吃球 CM 值的一定比例
+    
+    // 根据等级计算新的半径（随着等级提升，升级所需的 CM 值越来越多）
+    const maxRadius = gameRules.player.maxRadius // 最大大小限制
+    const level = this.calculateLevel(eater.CM)
+    const levelBasedRadius = gameRules.player.initialRadius + (level - 1) * gameRules.levels.radiusPerLevel
+    const newRadius = Math.min(maxRadius, levelBasedRadius)
+    const originalRadius = eater.circleRadius || gameRules.player.initialRadius
+    const scaleFactor = newRadius / originalRadius
+    
+    // 确保缩放因子大于等于 1，防止变小，同时限制最大大小
+    if (scaleFactor >= 1 && newRadius <= maxRadius) {
+      Matter.Body.scale(eater, scaleFactor, scaleFactor)
+      eater.circleRadius = newRadius
+    } else {
+      // 只有当视角还没有达到最大值时，才缩小其他球并增加视角
+      if (this.viewWidth < gameRules.view.maxViewWidth) {
+        this.shrinkOtherEntities()
+        this.increaseView()
       }
+    }
+    
+    // 更新吃球速度
+    this.eatCount++
+    const currentTime = Date.now()
+    const timeElapsed = (currentTime - this.lastEatTime) / 1000 // 转换为秒
+    
+    if (timeElapsed > 0) {
+      this.eatSpeed = this.eatCount / timeElapsed
       
-      // 更新吃球速度
-      this.eatCount++
-      const currentTime = Date.now()
-      const timeElapsed = (currentTime - this.lastEatTime) / 1000 // 转换为秒
+      // 计算当前星球数量（排除玩家）
+      const entityCount = this.entities.filter(entity => entity.label === 'entity' || entity.label === 'predator').length
       
-      if (timeElapsed > 0) {
-        this.eatSpeed = this.eatCount / timeElapsed
-        
-        // 计算当前星球数量（排除玩家）
-        const entityCount = this.entities.filter(entity => entity.label === 'entity' || entity.label === 'predator').length
-        
-        // 根据吃球速度和当前星球数量调整生成间隔
-        // 吃的越快生成的越快，星球数量越少生成的越快
-        const speedFactor = 1 + this.eatSpeed * 0.1
-        const countFactor = Math.max(0.5, 1 / (1 + (30 - entityCount) * 0.05)) // 星球数量越少，因子越大
-        
-        this.spawnInterval = Math.max(gameRules.entities.minSpawnInterval, this.baseSpawnInterval / (speedFactor * countFactor))
+      // 根据吃球速度和当前星球数量调整生成间隔
+      // 吃的越快生成的越快，星球数量越少生成的越快
+      const speedFactor = 1 + this.eatSpeed * 0.1
+      const countFactor = Math.max(0.5, 1 / (1 + (30 - entityCount) * 0.05)) // 星球数量越少，因子越大
+      
+      this.spawnInterval = Math.max(gameRules.entities.minSpawnInterval, this.baseSpawnInterval / (speedFactor * countFactor))
+    }
+    
+    this.lastEatTime = currentTime
+    
+    try {
+      Matter.World.remove(this.engine.world, prey)
+      const index = this.entities.indexOf(prey)
+      if (index > -1) {
+        this.entities.splice(index, 1)
       }
-      
-      this.lastEatTime = currentTime
-      
-      try {
-        Matter.World.remove(this.engine.world, prey)
-        const index = this.entities.indexOf(prey)
-        if (index > -1) {
-          this.entities.splice(index, 1)
-        }
-      } catch (error) {
-        console.error('移除实体错误:', error)
-      }
-      
-      this.updatePlayerInfo()
+    } catch (error) {
+      console.error('移除实体错误:', error)
+    }
+    
+    this.updatePlayerInfo()
 
-      // 随机生成新的小型生物
-      if (Math.random() < 0.7) {
-        this.spawnSmallEntity()
+    // 随机生成新的小型生物
+    if (Math.random() < 0.7) {
+      this.spawnSmallEntity()
+    }
+  }
+
+  checkEntityDevour(eater, prey) {
+    // 普通球之间的吞噬，只增加 CM 和半径，不触发视角变化
+    eater.CM += prey.CM * gameRules.devour.cmGainFactor
+    
+    // 增加球的半径（简化逻辑，直接按 CM 比例计算）
+    const newRadius = Math.min(100, eater.circleRadius * 1.05)
+    const scaleFactor = newRadius / eater.circleRadius
+    Matter.Body.scale(eater, scaleFactor, scaleFactor)
+    eater.circleRadius = newRadius
+    
+    // 移除被吃的球
+    try {
+      Matter.World.remove(this.engine.world, prey)
+      const index = this.entities.indexOf(prey)
+      if (index > -1) {
+        this.entities.splice(index, 1)
       }
+    } catch (error) {
+      console.error('移除实体错误:', error)
     }
   }
 
   checkPredatorCollision(player, predator) {
     try {
       if (predator.CM > player.CM * gameRules.devour.sizeRatio) {
-        if (!player.shield) {
+        // 玩家无敌状态下不会被吃掉
+        if (!player.shield && !player.isInvincible) {
           this.gameOver()
         }
       } else {
@@ -427,22 +606,35 @@ class CosmicDevourer {
     const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
     const CM = size * gameRules.devour.radiusToCmFactor
     const color = `hsl(${Math.random() * 360}, 70%, 50%)`
+    const spawnPos = this.getSpawnPosition()
     const entity = Bodies.circle(
-      Math.random() * window.innerWidth,
-      Math.random() * window.innerHeight,
+      spawnPos.x,
+      spawnPos.y,
       size,
       {
         label: 'entity',
         CM: CM,
-        speed: Math.random() * 0.5 + 0.2,
         render: {
           fillStyle: color,
           strokeStyle: '#ffffff',
           lineWidth: 1
+        },
+        collisionFilter: {
+          category: 0x0002,
+          mask: 0x0000
         }
       }
     )
     entity.circleRadius = size
+    
+    // 设置随机的初始速度
+    const angle = Math.random() * Math.PI * 2
+    const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+    Matter.Body.setVelocity(entity, {
+      x: Math.cos(angle) * speed,
+      y: Math.sin(angle) * speed
+    })
+    
     this.entities.push(entity)
     Matter.World.add(this.engine.world, entity)
   }
@@ -494,7 +686,7 @@ class CosmicDevourer {
 
   updatePlayerInfo() {
     document.getElementById('cmValue').textContent = `CM: ${Math.round(this.player.CM)}`
-    const level = Math.floor(this.player.CM / gameRules.levels.cmPerLevel) + 1
+    const level = this.calculateLevel(this.player.CM)
     document.getElementById('level').textContent = `等级: ${level}`
     
     // 计算当前星球数量（排除玩家）
@@ -574,15 +766,27 @@ class CosmicDevourer {
           {
             label: 'entity',
             CM: CM,
-            speed: Math.min(this.maxEntitySpeed, (Math.random() * 0.5 + 0.2) * this.viewWidth), // 视角越宽，速度越快，但不超过最大限制
             render: {
               fillStyle: color,
               strokeStyle: '#ffffff',
               lineWidth: 1
+            },
+            collisionFilter: {
+              category: 0x0002,
+              mask: 0x0000
             }
           }
         )
         entity.circleRadius = size
+        
+        // 设置随机的初始速度
+        const velocityAngle = Math.random() * Math.PI * 2
+        const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+        Matter.Body.setVelocity(entity, {
+          x: Math.cos(velocityAngle) * speed,
+          y: Math.sin(velocityAngle) * speed
+        })
+        
         this.entities.push(entity)
         Matter.World.add(this.engine.world, entity)
       }
