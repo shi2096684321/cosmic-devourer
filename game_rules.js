@@ -5,7 +5,7 @@ const gameRules = {
   // 玩家初始属性
   player: {
     initialRadius: 7,        // 初始半径
-    initialSpeed: 0.2,          // 初始移动速度
+    initialSpeed: 0.25,          // 初始移动速度
     maxRadius: 100,            // 最大半径
     invincibilityDuration: 5000, // 初始无敌时间（毫秒）
   },
@@ -64,12 +64,19 @@ const gameRules = {
     maxSize: 20,              // 最大实体大小
     minPredatorSize: 25,      // 最小掠食者大小
     maxPredatorSize: 45,      // 最大掠食者大小
-    minSpeed: 0.2,            // 最小速度
-    maxSpeed: 0.7,            // 最大速度
+    minSpeed: 0.1,            // 最小速度（慢速球，易捕捉）
+    maxSpeed: 0.5,            // 最大速度（快速球，有挑战性）
     minSpawnDistance: 200,    // 生成时与玩家的最小距离
     spawnInterval: 1000,      // 基础生成间隔（毫秒）
     minSpawnInterval: 300,    // 最小生成间隔（毫秒）
     spawnCountBase: 3,        // 基础生成数量
+  },
+  
+  // AI 行为规则
+  ai: {
+    detectionRange: 250,       // AI 检测范围（像素）
+    smallSizeThreshold: 10,    // 小球阈值（半径 <= 此值视为小球，会逃跑）
+    chaseProbability: 0.06,    // 每帧追逐/逃跑概率（越高反应越快）
   },
   
   // 吞噬规则

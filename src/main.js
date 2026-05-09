@@ -302,7 +302,7 @@ class CosmicDevourer {
         label: 'player',
         CM: gameRules.player.initialRadius * gameRules.devour.radiusToCmFactor,
         speed: gameRules.player.initialSpeed,
-        render: playerConfig.useImage ? {} : {
+        render: playerConfig.useImage ? { visible: false } : {
           fillStyle: playerConfig.fillStyle,
           strokeStyle: playerConfig.strokeStyle,
           lineWidth: playerConfig.lineWidth
@@ -347,7 +347,7 @@ class CosmicDevourer {
         {
           label: 'entity',
           CM: CM,
-          render: entityConfig.useImage ? {} : {
+          render: entityConfig.useImage ? { visible: false } : {
             fillStyle: color,
             strokeStyle: '#ffffff',
             lineWidth: 1
@@ -388,7 +388,7 @@ class CosmicDevourer {
         {
           label: 'predator',
           CM: CM,
-          render: predatorConfig.useImage ? {} : {
+          render: predatorConfig.useImage ? { visible: false } : {
             fillStyle: color,
             strokeStyle: '#ff0000',
             lineWidth: 2
@@ -445,18 +445,161 @@ class CosmicDevourer {
   }
 
   updateEntities() {
-    // 让其他小球随机移动
+    const aiConfig = gameRules.ai
+    const detectionRange = aiConfig.detectionRange
+    const smallThreshold = aiConfig.smallSizeThreshold
+    const chaseProb = aiConfig.chaseProbability
+    
     this.entities.forEach(entity => {
-      if (entity.label === 'entity' || entity.label === 'predator') {
-        // 随机改变移动方向（增加概率使其更活跃）
-        if (Math.random() < 0.02) {
-          const angle = Math.random() * Math.PI * 2
-          // 从配置的速度区间中随机取值
-          const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
-          const vx = Math.cos(angle) * speed
-          const vy = Math.sin(angle) * speed
-          Matter.Body.setVelocity(entity, { x: vx, y: vy })
+      if (entity.label !== 'entity' && entity.label !== 'predator') return
+      
+      const radius = entity.circleRadius || 20
+      const ex = entity.position.x
+      const ey = entity.position.y
+      
+      // ========== 掠食者 AI：主动追踪最近的猎物 ==========
+      if (entity.label === 'predator') {
+        // 遍历所有实体（包括玩家），找最近的猎物
+        let closestTarget = null
+        let closestDist = detectionRange * 2
+        let goRandom = false
+        
+        for (let i = 0; i < this.entities.length; i++) {
+          const target = this.entities[i]
+          if (!target || !target.position) continue
+          if (target === entity) continue
+          if (target.label !== 'entity' && target.label !== 'player') continue
+          
+          const tdx = ex - target.position.x
+          const tdy = ey - target.position.y
+          const tdist = Math.sqrt(tdx * tdx + tdy * tdy)
+          
+          if (tdist < closestDist && target.circleRadius < radius * gameRules.devour.sizeRatio) {
+            closestDist = tdist
+            closestTarget = target
+          }
         }
+        
+        if (closestTarget && closestDist < detectionRange * 2 && Math.random() < chaseProb * 2) {
+          // 追踪最近的猎物
+          const tdx = ex - closestTarget.position.x
+          const tdy = ey - closestTarget.position.y
+          const tdist = Math.sqrt(tdx * tdx + tdy * tdy)
+          if (tdist > 0) {
+            const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+            Matter.Body.setVelocity(entity, {
+              x: (-tdx / tdist) * speed,
+              y: (-tdy / tdist) * speed
+            })
+          }
+        } else if (Math.random() < 0.02) {
+          goRandom = true
+        }
+        
+        if (goRandom) {
+          const angle = Math.random() * Math.PI * 2
+          const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+          Matter.Body.setVelocity(entity, {
+            x: Math.cos(angle) * speed,
+            y: Math.sin(angle) * speed
+          })
+        }
+        return
+      }
+      
+      // ========== 普通球 AI ==========
+      if (entity.label !== 'entity') return
+      
+      // 检测与玩家的距离
+      const pdx = ex - this.player.position.x
+      const pdy = ey - this.player.position.y
+      const playerDist = Math.sqrt(pdx * pdx + pdy * pdy)
+      
+      // 小球：检测到玩家时逃跑
+      if (radius <= smallThreshold && playerDist < detectionRange) {
+        if (Math.random() < chaseProb * 1.5) {
+          const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+          if (playerDist > 0) {
+            // 远离玩家
+            Matter.Body.setVelocity(entity, {
+              x: (pdx / playerDist) * speed,
+              y: (pdy / playerDist) * speed
+            })
+          }
+        }
+        return
+      }
+      
+      // 中大型球：追逐更小的、逃离更大的
+      if (radius > smallThreshold) {
+        let closestPrey = null
+        let closestThreat = null
+        let preyDist = detectionRange
+        let threatDist = detectionRange
+        
+        for (let i = 0; i < this.entities.length; i++) {
+          const target = this.entities[i]
+          if (!target || !target.position) continue
+          if (target === entity) continue
+          if (target.label !== 'entity' && target.label !== 'player') continue
+          
+          const tdx = ex - target.position.x
+          const tdy = ey - target.position.y
+          const tdist = Math.sqrt(tdx * tdx + tdy * tdy)
+          
+          if (tdist >= detectionRange) continue
+          
+          // 比自己小足够多 -> 猎物
+          if (target.circleRadius < radius * gameRules.devour.sizeRatio * 0.9) {
+            if (tdist < preyDist) {
+              preyDist = tdist
+              closestPrey = { target, dx: tdx, dy: tdy, dist: tdist }
+            }
+          }
+          // 比自己大足够多 -> 威胁
+          if (target.circleRadius > radius * gameRules.devour.sizeRatio * 1.1) {
+            if (tdist < threatDist) {
+              threatDist = tdist
+              closestThreat = { target, dx: tdx, dy: tdy, dist: tdist }
+            }
+          }
+        }
+        
+        if (Math.random() < chaseProb) {
+          const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+          
+          // 优先逃离威胁
+          if (closestThreat) {
+            const t = closestThreat
+            if (t.dist > 0) {
+              Matter.Body.setVelocity(entity, {
+                x: (t.dx / t.dist) * speed * 1.3,
+                y: (t.dy / t.dist) * speed * 1.3
+              })
+            }
+          }
+          // 没有威胁则追逐猎物
+          else if (closestPrey) {
+            const t = closestPrey
+            if (t.dist > 0) {
+              Matter.Body.setVelocity(entity, {
+                x: (-t.dx / t.dist) * speed,
+                y: (-t.dy / t.dist) * speed
+              })
+            }
+          }
+        }
+        return
+      }
+      
+      // 随机游走（保底）
+      if (Math.random() < 0.02) {
+        const angle = Math.random() * Math.PI * 2
+        const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+        Matter.Body.setVelocity(entity, {
+          x: Math.cos(angle) * speed,
+          y: Math.sin(angle) * speed
+        })
       }
     })
 
@@ -733,7 +876,7 @@ class CosmicDevourer {
       {
         label: 'entity',
         CM: CM,
-        render: entityConfig.useImage ? {} : {
+        render: entityConfig.useImage ? { visible: false } : {
           fillStyle: color,
           strokeStyle: '#ffffff',
           lineWidth: 1
@@ -894,7 +1037,7 @@ class CosmicDevourer {
           {
             label: 'entity',
             CM: CM,
-            render: entityConfig.useImage ? {} : {
+            render: entityConfig.useImage ? { visible: false } : {
               fillStyle: color,
               strokeStyle: '#ffffff',
               lineWidth: 1
