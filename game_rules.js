@@ -56,11 +56,45 @@ const gameRules = {
     radiusPerLevel: 5,            // 每级增加的半径
   },
   
+  // 进化等级划分（依据 planet_evolution_path.md）
+  // 每个等级可配置 imagePath（图片路径）、imageWidth/imageHeight（图片原始尺寸）
+  // 默认均使用 me.png，替换图片后修改对应字段即可
+  evolution: [
+    // === 太阳系（基础场地）===
+    { name: '星尘', cmRequired: 0, imagePath: 'src/assets/me.png', imageWidth: 40, imageHeight: 40 },
+    { name: '水星', cmRequired: 50, imagePath: 'src/assets/水星.jpeg', imageWidth: 40, imageHeight: 40 },
+    { name: '火星', cmRequired: 125, imagePath: 'src/assets/火星.png', imageWidth: 40, imageHeight: 40 },
+    { name: '金星', cmRequired: 225, imagePath: 'src/assets/金星.jpeg', imageWidth: 40, imageHeight: 40 },
+    { name: '地球', cmRequired: 350, imagePath: 'src/assets/地球.png', imageWidth: 40, imageHeight: 40 },
+    { name: '海王星', cmRequired: 500, imagePath: 'src/assets/海王星.jpeg', imageWidth: 40, imageHeight: 40 },
+    { name: '天王星', cmRequired: 675, imagePath: 'src/assets/天王星.jpeg', imageWidth: 40, imageHeight: 40 },
+    { name: '土星', cmRequired: 875, imagePath: 'src/assets/土星.jpeg', imageWidth: 40, imageHeight: 40 },
+    { name: '木星', cmRequired: 1100, imagePath: 'src/assets/木星.jpeg', imageWidth: 40, imageHeight: 40 },
+    // === 半人马座阿尔法星系（进阶场地）===
+    { name: '阿尔法星b', cmRequired: 1350, imagePath: 'src/assets/阿尔法星b.png', imageWidth: 40, imageHeight: 40 },
+    { name: '比邻星b', cmRequired: 1625, imagePath: 'src/assets/比邻星b.jpg', imageWidth: 40, imageHeight: 40 },
+    { name: '阿尔法星c', cmRequired: 1925, imagePath: 'src/assets/阿尔法星c.png', imageWidth: 40, imageHeight: 40 },
+    { name: '半人马β星', cmRequired: 2250, imagePath: 'src/assets/me.png', imageWidth: 40, imageHeight: 40 },
+    { name: '半人马α星', cmRequired: 2600, imagePath: 'src/assets/me.png', imageWidth: 40, imageHeight: 40 },
+    { name: '半人马巨行星', cmRequired: 2975, imagePath: 'src/assets/me.png', imageWidth: 40, imageHeight: 40 },
+    // === 仙女座星系（高阶场地）===
+    { name: 'M31-1号星', cmRequired: 3375, imagePath: 'src/assets/M31-1号星.png', imageWidth: 40, imageHeight: 40 },
+    { name: 'M31-2号星', cmRequired: 3800, imagePath: 'src/assets/M31-2号星.png', imageWidth: 40, imageHeight: 40 },
+    { name: 'PA-99-N2', cmRequired: 4250, imagePath: 'src/assets/PA-99-N2.png', imageWidth: 40, imageHeight: 40 },
+    { name: 'M31ULS1b', cmRequired: 4750, imagePath: 'src/assets/M31ULS1b.png', imageWidth: 40, imageHeight: 40 },
+    { name: '仙女座超巨行星', cmRequired: 5300, imagePath: 'src/assets/仙女座超巨行星.png', imageWidth: 40, imageHeight: 40 },
+    // === 涡状星系（终极场地）===
+    { name: 'M51-1号星', cmRequired: 5850, imagePath: 'src/assets/M51-1号星.png', imageWidth: 40, imageHeight: 40 },
+    { name: 'M51ULS1b', cmRequired: 6425, imagePath: 'src/assets/M51ULS1b.png', imageWidth: 40, imageHeight: 40 },
+    { name: '涡状巨行星A', cmRequired: 7025, imagePath: 'src/assets/涡状巨行星A.png', imageWidth: 40, imageHeight: 40 },
+    { name: '涡状核心星', cmRequired: 7650, imagePath: 'src/assets/涡状核心星.png', imageWidth: 40, imageHeight: 40 },
+  ],
+  
   // 实体生成规则
   entities: {
     initialCount: 50,         // 初始生成数量
     initialPredatorCount: 5,  // 初始掠食者数量
-    minSize: 5,               // 最小实体大小
+    minSize: 3,               // 最小实体大小
     maxSize: 20,              // 最大实体大小
     minPredatorSize: 25,      // 最小掠食者大小
     maxPredatorSize: 45,      // 最大掠食者大小
@@ -68,14 +102,15 @@ const gameRules = {
     maxSpeed: 0.5,            // 最大速度（快速球，有挑战性）
     minSpawnDistance: 200,    // 生成时与玩家的最小距离
     spawnInterval: 1000,      // 基础生成间隔（毫秒）
-    minSpawnInterval: 300,    // 最小生成间隔（毫秒）
+    minSpawnInterval: 200,    // 最小生成间隔（毫秒）
     spawnCountBase: 3,        // 基础生成数量
+    edibleRatio: 0.65,        // 生成可吃球的比例（0-1，剩余为中等/大球）
   },
   
   // AI 行为规则
   ai: {
     detectionRange: 250,       // AI 检测范围（像素）
-    smallSizeThreshold: 10,    // 小球阈值（半径 <= 此值视为小球，会逃跑）
+    smallSizeThreshold: 5,     // 小球阈值（半径 <= 此值视为小球，会逃跑）
     chaseProbability: 0.06,    // 每帧追逐/逃跑概率（越高反应越快）
   },
   

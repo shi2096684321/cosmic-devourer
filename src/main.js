@@ -83,6 +83,22 @@ class CosmicDevourer {
     }
   }
 
+  // 根据玩家当前大小生成合适尺寸的球
+  getSpawnSize() {
+    const playerRadius = this.player ? this.player.circleRadius : gameRules.player.initialRadius
+    const minSize = gameRules.entities.minSize
+    const maxSize = gameRules.entities.maxSize
+    const edibleRatio = gameRules.entities.edibleRatio || 0.65
+
+    if (Math.random() < edibleRatio) {
+      // 可吃球：大小为玩家半径的 20% ~ 90%
+      return Math.max(minSize, playerRadius * (0.2 + Math.random() * 0.7))
+    } else {
+      // 中等/大球：大小为玩家半径的 60% ~ maxSize
+      return Math.max(minSize, Math.min(maxSize, playerRadius * (0.6 + Math.random() * 1.5)))
+    }
+  }
+
   // 计算当前等级所需的 CM 值（随着等级提升而增加）
   getCmPerLevel(currentLevel) {
     // 每级比上一级多需要 cmPerLevelGrowth 的 CM 值
@@ -103,6 +119,35 @@ class CosmicDevourer {
     }
     
     return level
+  }
+
+  // 根据 CM 值获取进化等级名称
+  getTierName(cm) {
+    let tierName = gameRules.evolution[0].name
+    for (let i = gameRules.evolution.length - 1; i >= 0; i--) {
+      if (cm >= gameRules.evolution[i].cmRequired) {
+        tierName = gameRules.evolution[i].name
+        break
+      }
+    }
+    return tierName
+  }
+
+  // 根据 CM 值获取对应进化等级的图片配置
+  getTierConfig(cm) {
+    let tier = gameRules.evolution[0]
+    for (let i = gameRules.evolution.length - 1; i >= 0; i--) {
+      if (cm >= gameRules.evolution[i].cmRequired) {
+        tier = gameRules.evolution[i]
+        break
+      }
+    }
+    return {
+      useImage: true,
+      imagePath: tier.imagePath || gameRules.appearance.player.imagePath,
+      imageWidth: tier.imageWidth || gameRules.appearance.player.imageWidth,
+      imageHeight: tier.imageHeight || gameRules.appearance.player.imageHeight
+    }
   }
 
   init() {
@@ -206,6 +251,13 @@ class CosmicDevourer {
     if (playerConfig.useImage) {
       loadImage(playerConfig.imagePath)
     }
+    
+    // 预加载所有进化等级图片
+    gameRules.evolution.forEach(tier => {
+      if (tier.imagePath) {
+        loadImage(tier.imagePath)
+      }
+    })
   }
 
   setupCustomRender() {
@@ -235,22 +287,11 @@ class CosmicDevourer {
       self.entities.forEach(entity => {
         if (!entity.position || !entity.circleRadius) return
         
-        let config = null
-        if (entity.label === 'entity') {
-          config = gameRules.appearance.entity
-        } else if (entity.label === 'predator') {
-          config = gameRules.appearance.predator
-        } else if (entity.label === 'player') {
-          config = gameRules.appearance.player
-        }
+        const config = self.getTierConfig(entity.CM || 0)
         
         if (config && config.useImage) {
           const img = self.loadedImages[config.imagePath]
-          if (img) {
-            if (!img.complete) {
-              return
-            }
-            
+          if (img && img.complete) {
             const radius = entity.circleRadius
             const x = entity.position.x
             const y = entity.position.y
@@ -272,6 +313,28 @@ class CosmicDevourer {
             
             ctx.restore()
           }
+        }
+        
+        // 为非玩家实体绘制尺寸对比指示边框
+        if (entity.label !== 'player' && self.player) {
+          const playerRadius = self.player.circleRadius
+          const entityRadius = entity.circleRadius
+          
+          ctx.save()
+          
+          ctx.beginPath()
+          ctx.arc(entity.position.x, entity.position.y, entityRadius + 4, 0, Math.PI * 2)
+          
+          if (entityRadius < playerRadius) {
+            ctx.strokeStyle = 'rgba(0, 255, 100, 0.75)'
+            ctx.lineWidth = 0.5
+          } else {
+            ctx.strokeStyle = 'rgba(255, 50, 50, 0.85)'
+            ctx.lineWidth = 0.5
+          }
+          ctx.stroke()
+          
+          ctx.restore()
         }
       })
     }
@@ -335,7 +398,7 @@ class CosmicDevourer {
     const entityConfig = gameRules.appearance.entity
     
     for (let i = 0; i < gameRules.entities.initialCount; i++) {
-      const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
+      const size = this.getSpawnSize()
       const CM = size * gameRules.devour.radiusToCmFactor
       const hue = Math.random() * (entityConfig.hueMax - entityConfig.hueMin) + entityConfig.hueMin
       const color = `hsl(${hue}, ${entityConfig.saturation}%, ${entityConfig.lightness}%)`
@@ -641,8 +704,8 @@ class CosmicDevourer {
       
       if (shouldCheck) {
         if (bodyOther.label === 'entity') {
-          if (bodyOther.circleRadius >= this.player.circleRadius * gameRules.devour.sizeRatio) {
-            // 玩家无敌状态下不会被吃掉
+          if (bodyOther.circleRadius >= this.player.circleRadius) {
+            // 对方比自己大或相等 → 危险
             if (!this.player.shield && !this.player.isInvincible) {
               this.gameOver()
             }
@@ -847,8 +910,8 @@ class CosmicDevourer {
 
   checkPredatorCollision(player, predator) {
     try {
-      if (predator.CM > player.CM * gameRules.devour.sizeRatio) {
-        // 玩家无敌状态下不会被吃掉
+      if (predator.CM >= player.CM) {
+        // 掠食者比自己大或相等 → 危险
         if (!player.shield && !player.isInvincible) {
           this.gameOver()
         }
@@ -864,7 +927,7 @@ class CosmicDevourer {
   spawnSmallEntity() {
     const entityConfig = gameRules.appearance.entity
     
-    const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
+    const size = this.getSpawnSize()
     const CM = size * gameRules.devour.radiusToCmFactor
     const hue = Math.random() * (entityConfig.hueMax - entityConfig.hueMin) + entityConfig.hueMin
     const color = `hsl(${hue}, ${entityConfig.saturation}%, ${entityConfig.lightness}%)`
@@ -949,7 +1012,8 @@ class CosmicDevourer {
   updatePlayerInfo() {
     document.getElementById('cmValue').textContent = `CM: ${Math.round(this.player.CM)}`
     const level = this.calculateLevel(this.player.CM)
-    document.getElementById('level').textContent = `等级: ${level}`
+    const tierName = this.getTierName(this.player.CM)
+    document.getElementById('level').textContent = `等级: ${level} (${tierName})`
     
     // 计算当前星球数量（排除玩家）
     const entityCount = this.entities.filter(entity => entity.label === 'entity' || entity.label === 'predator').length
@@ -1013,7 +1077,7 @@ class CosmicDevourer {
       const entityConfig = gameRules.appearance.entity
       
       for (let i = 0; i < spawnCount; i++) {
-        const size = Math.random() * (gameRules.entities.maxSize - gameRules.entities.minSize) + gameRules.entities.minSize
+        const size = this.getSpawnSize()
         const CM = size * gameRules.devour.radiusToCmFactor
         const hue = Math.random() * (entityConfig.hueMax - entityConfig.hueMin) + entityConfig.hueMin
         const color = `hsl(${hue}, ${entityConfig.saturation}%, ${entityConfig.lightness}%)`
@@ -1100,14 +1164,7 @@ class CosmicDevourer {
     this.entities.forEach(entity => {
       if (!entity.position || !entity.circleRadius) return
       
-      let config = null
-      if (entity.label === 'entity') {
-        config = gameRules.appearance.entity
-      } else if (entity.label === 'predator') {
-        config = gameRules.appearance.predator
-      } else if (entity.label === 'player') {
-        config = gameRules.appearance.player
-      }
+      const config = this.getTierConfig(entity.CM || 0)
       
       if (config && config.useImage) {
         const img = this.loadedImages[config.imagePath]
@@ -1134,7 +1191,29 @@ class CosmicDevourer {
           ctx.restore()
         }
       }
-    })
+      
+      // 为非玩家实体绘制尺寸对比指示边框
+      if (entity.label !== 'player' && this.player) {
+        const playerRadius = this.player.circleRadius
+        const entityRadius = entity.circleRadius
+        
+        ctx.save()
+        
+        ctx.beginPath()
+        ctx.arc(entity.position.x, entity.position.y, entityRadius + 4, 0, Math.PI * 2)
+        
+        if (entityRadius < playerRadius) {
+            ctx.strokeStyle = 'rgba(0, 255, 100, 0.75)'
+            ctx.lineWidth = 0.5
+          } else {
+            ctx.strokeStyle = 'rgba(255, 50, 50, 0.85)'
+            ctx.lineWidth = 0.5
+          }
+          ctx.stroke()
+          
+          ctx.restore()
+        }
+      })
     
     // 绘制移动方向箭头
     this.drawMoveArrow(ctx)
