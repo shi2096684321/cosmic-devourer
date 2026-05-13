@@ -74,9 +74,9 @@ const gameRules = {
     { name: '阿尔法星b', cmRequired: 1350, imagePath: 'src/assets/阿尔法星b.png', imageWidth: 40, imageHeight: 40 },
     { name: '比邻星b', cmRequired: 1625, imagePath: 'src/assets/比邻星b.jpg', imageWidth: 40, imageHeight: 40 },
     { name: '阿尔法星c', cmRequired: 1925, imagePath: 'src/assets/阿尔法星c.png', imageWidth: 40, imageHeight: 40 },
-    { name: '半人马β星', cmRequired: 2250, imagePath: 'src/assets/me.png', imageWidth: 40, imageHeight: 40 },
-    { name: '半人马α星', cmRequired: 2600, imagePath: 'src/assets/me.png', imageWidth: 40, imageHeight: 40 },
-    { name: '半人马巨行星', cmRequired: 2975, imagePath: 'src/assets/me.png', imageWidth: 40, imageHeight: 40 },
+    { name: '半人马β星', cmRequired: 2250, imagePath: 'src/assets/半人马β星.png', imageWidth: 40, imageHeight: 40 },
+    { name: '半人马α星', cmRequired: 2600, imagePath: 'src/assets/半人马α星.png', imageWidth: 40, imageHeight: 40 },
+    { name: '半人马巨行星', cmRequired: 2975, imagePath: 'src/assets/半人马巨行星.png', imageWidth: 40, imageHeight: 40 },
     // === 仙女座星系（高阶场地）===
     { name: 'M31-1号星', cmRequired: 3375, imagePath: 'src/assets/M31-1号星.png', imageWidth: 40, imageHeight: 40 },
     { name: 'M31-2号星', cmRequired: 3800, imagePath: 'src/assets/M31-2号星.png', imageWidth: 40, imageHeight: 40 },
