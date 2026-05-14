@@ -92,18 +92,19 @@ const gameRules = {
   
   // 实体生成规则
   entities: {
-    initialCount: 50,         // 初始生成数量
+    initialCount: 80,         // 初始生成数量
     initialPredatorCount: 5,  // 初始掠食者数量
     minSize: 3,               // 最小实体大小
     maxSize: 20,              // 最大实体大小
     minPredatorSize: 25,      // 最小掠食者大小
     maxPredatorSize: 45,      // 最大掠食者大小
-    minSpeed: 0.1,            // 最小速度（慢速球，易捕捉）
+    minSpeed: 0.15,            // 最小速度（慢速球，易捕捉）
     maxSpeed: 0.5,            // 最大速度（快速球，有挑战性）
     minSpawnDistance: 200,    // 生成时与玩家的最小距离
     spawnInterval: 1000,      // 基础生成间隔（毫秒）
-    minSpawnInterval: 200,    // 最小生成间隔（毫秒）
+    minSpawnInterval: 500,    // 最小生成间隔（毫秒）
     spawnCountBase: 3,        // 基础生成数量
+    maxEntityCount: 200,       // 最大同时存在的实体数量
     edibleRatio: 0.65,        // 生成可吃球的比例（0-1，剩余为中等/大球）
   },
   
@@ -111,7 +112,7 @@ const gameRules = {
   ai: {
     detectionRange: 250,       // AI 检测范围（像素）
     smallSizeThreshold: 5,     // 小球阈值（半径 <= 此值视为小球，会逃跑）
-    chaseProbability: 0.06,    // 每帧追逐/逃跑概率（越高反应越快）
+    chaseProbability: 0.1,    // 每帧追逐/逃跑概率（越高反应越快）
   },
   
   // 吞噬规则
