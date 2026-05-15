@@ -3,14 +3,15 @@ import gameRules from '../../game_rules.js'
 
 export function createPlayer() {
   const playerConfig = gameRules.appearance.player
+  const worldW = gameRules.world.width
+  const worldH = gameRules.world.height
   const player = Bodies.circle(
-    window.innerWidth / 2,
-    window.innerHeight / 2,
+    worldW / 2,
+    worldH / 2,
     gameRules.player.initialRadius,
     {
       label: 'player',
       CM: gameRules.player.initialRadius * gameRules.devour.radiusToCmFactor,
-      speed: gameRules.player.initialSpeed,
       render: playerConfig.useImage ? { visible: false } : {
         fillStyle: playerConfig.fillStyle,
         strokeStyle: playerConfig.strokeStyle,
@@ -18,13 +19,11 @@ export function createPlayer() {
       },
       shield: false,
       dashCooldown: 0,
-      attractCooldown: 0,
-      collisionFilter: { category: 0x0001, mask: 0x0000 },
+      collisionFilter: { category: 0x0001, mask: 0 },
       isInvincible: true
     }
   )
   player.circleRadius = gameRules.player.initialRadius
-  player.speed = gameRules.player.initialSpeed
 
   setTimeout(() => {
     if (player) player.isInvincible = false
@@ -33,52 +32,44 @@ export function createPlayer() {
   return player
 }
 
-export function movePlayer(game, offsetX, offsetY) {
-  const player = game.player
-  const entities = game.entities
-  const centerX = window.innerWidth / 2
-  const centerY = window.innerHeight / 2
-
-  Body.setPosition(player, { x: centerX, y: centerY })
-
-  const baseMoveMultiplier = gameRules.movement.baseMoveMultiplier
-  const baseSpeed = player.speed || gameRules.player.initialSpeed
-  const moveMultiplier = baseMoveMultiplier * baseSpeed * gameRules.movement.moveMultiplier
-
-  const dx = -offsetX * moveMultiplier
-  const dy = -offsetY * moveMultiplier
-
-  entities.forEach(entity => {
-    if (entity.label === 'entity' || entity.label === 'predator') {
-      const newX = entity.position.x + dx
-      const newY = entity.position.y + dy
-      Body.setPosition(entity, { x: newX, y: newY })
-    }
-  })
-
-  game.starOffsetX = (game.starOffsetX || 0) + dx
-  game.starOffsetY = (game.starOffsetY || 0) + dy
-}
-
 export function handleKeyboardMovement(game) {
   if (!game.player) return
 
-  const centerX = window.innerWidth / 2
-  const centerY = window.innerHeight / 2
-  let targetX = centerX
-  let targetY = centerY
+  let vx = 0
+  let vy = 0
 
-  const baseMoveDistance = gameRules.movement.baseMoveDistance
+  if (game.keys.ArrowUp || game.keys.w || game.keys.W) vy -= 1
+  if (game.keys.ArrowDown || game.keys.s || game.keys.S) vy += 1
+  if (game.keys.ArrowLeft || game.keys.a || game.keys.A) vx -= 1
+  if (game.keys.ArrowRight || game.keys.d || game.keys.D) vx += 1
 
-  if (game.keys.ArrowUp) targetY -= baseMoveDistance
-  if (game.keys.ArrowDown) targetY += baseMoveDistance
-  if (game.keys.ArrowLeft) targetX -= baseMoveDistance
-  if (game.keys.ArrowRight) targetX += baseMoveDistance
-
-  if (targetX !== centerX || targetY !== centerY) {
-    movePlayer(game, targetX - centerX, targetY - centerY)
-    game.moveDirection = { x: targetX - centerX, y: targetY - centerY }
+  if (vx !== 0 || vy !== 0) {
+    const len = Math.sqrt(vx * vx + vy * vy)
+    const speed = getPlayerMoveSpeed(game.player)
+    game.moveDirection = { x: vx / len, y: vy / len }
+    Body.setVelocity(game.player, {
+      x: game.moveDirection.x * speed,
+      y: game.moveDirection.y * speed
+    })
+  } else if (game.mouseDirection) {
+    const speed = getPlayerMoveSpeed(game.player)
+    const dir = game.mouseDirection
+    game.moveDirection = { x: dir.x, y: dir.y }
+    Body.setVelocity(game.player, {
+      x: dir.x * speed,
+      y: dir.y * speed
+    })
+    game.mouseDirection = null
   } else {
+    Body.setVelocity(game.player, { x: 0, y: 0 })
     game.moveDirection = null
   }
+}
+
+function getPlayerMoveSpeed(player) {
+  const maxRadius = gameRules.player.maxRadius
+  const maxSpeed = gameRules.movement.playerSpeed
+  const minSpeed = gameRules.movement.minPlayerSpeed
+  const t = Math.min(1, (player.circleRadius || gameRules.player.initialRadius) / maxRadius)
+  return maxSpeed - (maxSpeed - minSpeed) * t
 }

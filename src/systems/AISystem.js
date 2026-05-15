@@ -38,11 +38,6 @@ export function updateEntities(game) {
 
     randomWalk(entity)
   })
-
-  if (game.player) {
-    if (game.player.dashCooldown > 0) game.player.dashCooldown--
-    if (game.player.attractCooldown > 0) game.player.attractCooldown--
-  }
 }
 
 function randomSpeed() {

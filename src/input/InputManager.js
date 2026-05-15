@@ -1,4 +1,3 @@
-import { handleKeyboardMovement, movePlayer } from '../entities/Player.js'
 import { useSkill } from '../systems/SkillSystem.js'
 
 export function setupEventListeners(game) {
@@ -12,28 +11,28 @@ export function setupEventListeners(game) {
   })
 
   canvas.addEventListener('click', (e) => {
-    if (game.player) {
-      const rect = canvas.getBoundingClientRect()
-      const targetX = e.clientX - rect.left
-      const targetY = e.clientY - rect.top
-      movePlayer(game, targetX - window.innerWidth / 2, targetY - window.innerHeight / 2)
-      game.moveDirection = { x: targetX - window.innerWidth / 2, y: targetY - window.innerHeight / 2 }
+    if (!game.player) return
+    const rect = canvas.getBoundingClientRect()
+    const screenX = e.clientX - rect.left
+    const screenY = e.clientY - rect.top
+    const worldX = screenX + (game.player.position.x - window.innerWidth / 2)
+    const worldY = screenY + (game.player.position.y - window.innerHeight / 2)
+    const dx = worldX - game.player.position.x
+    const dy = worldY - game.player.position.y
+    const dist = Math.sqrt(dx * dx + dy * dy)
+    if (dist > 5) {
+      game.mouseDirection = { x: dx / dist, y: dy / dist }
     }
   })
 
   window.addEventListener('keydown', (e) => {
-    if (game.keys.hasOwnProperty(e.key)) {
-      game.keys[e.key] = true
-    }
+    game.keys[e.key] = true
     if (e.key === 'q' || e.key === 'Q') useSkill(game, 'dash')
     else if (e.key === 'w' || e.key === 'W') useSkill(game, 'shield')
-    else if (e.key === 'e' || e.key === 'E') useSkill(game, 'attract')
   })
 
   window.addEventListener('keyup', (e) => {
-    if (game.keys.hasOwnProperty(e.key)) {
-      game.keys[e.key] = false
-    }
+    game.keys[e.key] = false
   })
 
   document.getElementById('startBtn').addEventListener('click', () => {
@@ -48,5 +47,9 @@ export function setupEventListeners(game) {
 
   document.getElementById('skill1').addEventListener('click', () => useSkill(game, 'dash'))
   document.getElementById('skill2').addEventListener('click', () => useSkill(game, 'shield'))
-  document.getElementById('skill3').addEventListener('click', () => useSkill(game, 'attract'))
+  document.getElementById('skill3').addEventListener('mousedown', () => { game.keys['e'] = true })
+  document.getElementById('skill3').addEventListener('mouseup', () => { game.keys['e'] = false })
+  document.getElementById('skill3').addEventListener('mouseleave', () => { game.keys['e'] = false })
+  document.getElementById('skill3').addEventListener('touchstart', (e) => { e.preventDefault(); game.keys['e'] = true })
+  document.getElementById('skill3').addEventListener('touchend', () => { game.keys['e'] = false })
 }

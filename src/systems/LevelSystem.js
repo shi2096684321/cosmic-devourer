@@ -28,6 +28,35 @@ export function getTierName(cm) {
   return tierName
 }
 
+export function cmToRadius(cm) {
+  const initialRadius = gameRules.player.initialRadius
+  const maxRadius = gameRules.player.maxRadius
+  const radiusPerLevel = gameRules.levels.radiusPerLevel
+  const playerStartCm = initialRadius * gameRules.devour.radiusToCmFactor
+
+  if (cm <= playerStartCm) {
+    return Math.max(gameRules.entities.minSize, cm / gameRules.devour.radiusToCmFactor)
+  }
+
+  const level = calculateLevel(cm)
+
+  if (level === 1) {
+    const cmForLevel1 = getCmPerLevel(1)
+    const fraction = (cm - playerStartCm) / (cmForLevel1 - playerStartCm)
+    return initialRadius + fraction * radiusPerLevel
+  }
+
+  let cmAtLevelStart = 0
+  for (let l = 1; l < level; l++) {
+    cmAtLevelStart += getCmPerLevel(l)
+  }
+
+  const cmForThisLevel = getCmPerLevel(level)
+  const prevLevelRadius = initialRadius + (level - 1) * radiusPerLevel
+  const fraction = Math.min(1, (cm - cmAtLevelStart) / cmForThisLevel)
+  return Math.min(maxRadius, prevLevelRadius + fraction * radiusPerLevel)
+}
+
 export function getTierConfig(cm) {
   let tier = gameRules.evolution[0]
   for (let i = gameRules.evolution.length - 1; i >= 0; i--) {

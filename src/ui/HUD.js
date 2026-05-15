@@ -1,6 +1,16 @@
 import { calculateLevel, getTierName } from '../systems/LevelSystem.js'
 import gameRules from '../../game_rules.js'
 
+function getSpeedDisplay(player) {
+  if (!player) return '0'
+  const maxRadius = gameRules.player.maxRadius
+  const maxSpeed = gameRules.movement.playerSpeed
+  const minSpeed = gameRules.movement.minPlayerSpeed
+  const t = Math.min(1, (player.circleRadius || gameRules.player.initialRadius) / maxRadius)
+  const speed = maxSpeed - (maxSpeed - minSpeed) * t
+  return speed.toFixed(1)
+}
+
 export function updatePlayerInfo(game) {
   document.getElementById('cmValue').textContent = `CM: ${Math.round(game.player.CM)}`
   const level = calculateLevel(game.player.CM)
@@ -12,7 +22,46 @@ export function updatePlayerInfo(game) {
   document.getElementById('eatSpeed').textContent = `吃球速度: ${game.eatSpeed.toFixed(1)}/秒`
   document.getElementById('spawnInterval').textContent = `生成间隔: ${Math.round(game.spawnInterval)}ms`
   document.getElementById('entityCount').textContent = `星球数量: ${entityCount}`
-  document.getElementById('moveSpeed').textContent = `移动速度: ${game.player.speed || gameRules.player.initialSpeed}`
+  document.getElementById('moveSpeed').textContent = `移动速度: ${getSpeedDisplay(game.player)}`
+}
+
+export function updateSkillUI(game) {
+  const manaPct = (game.mana / gameRules.skills.manaMax) * 100
+  document.getElementById('manaBar').style.width = manaPct + '%'
+  document.getElementById('manaLabel').textContent = `能源 ${Math.round(game.mana)}/${gameRules.skills.manaMax}`
+
+  const skillCooldowns = {
+    skill1: { cooldown: game.dashCooldown || 0, max: gameRules.skills.dash.cooldown, manaCost: gameRules.skills.dash.manaCost },
+    skill2: { cooldown: 0, max: 1, manaCost: gameRules.skills.shield.manaCost },
+    skill3: { cooldown: 0, max: 1, manaCost: gameRules.skills.attract.manaPerFrame }
+  }
+
+  Object.entries(skillCooldowns).forEach(([id, info]) => {
+    const btn = document.getElementById(id)
+    if (!btn) return
+
+    const overlay = btn.querySelector('.cooldown-overlay')
+    if (!overlay) return
+
+    const pct = Math.max(0, info.cooldown) / Math.max(1, info.max)
+    overlay.style.height = (pct * 100) + '%'
+
+    const hasMana = game.mana >= info.manaCost
+
+    if (info.cooldown > 0) {
+      btn.classList.add('on-cooldown')
+      btn.classList.remove('ready', 'no-mana', 'active')
+    } else if (!hasMana) {
+      btn.classList.add('no-mana')
+      btn.classList.remove('ready', 'on-cooldown', 'active')
+    } else if (id === 'skill3' && (game.keys['e'] || game.keys['E'])) {
+      btn.classList.add('active')
+      btn.classList.remove('ready', 'on-cooldown', 'no-mana')
+    } else {
+      btn.classList.add('ready')
+      btn.classList.remove('on-cooldown', 'no-mana', 'active')
+    }
+  })
 }
 
 export function showGameOver(game) {

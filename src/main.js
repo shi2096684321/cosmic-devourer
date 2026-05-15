@@ -10,8 +10,9 @@ import { updateEntities } from './systems/AISystem.js'
 import { checkCollisions } from './systems/CollisionSystem.js'
 import { renderImages } from './rendering/ImageRenderer.js'
 import { setupEventListeners } from './input/InputManager.js'
-import { updatePlayerInfo, showGameOver } from './ui/HUD.js'
+import { updatePlayerInfo, updateSkillUI, showGameOver } from './ui/HUD.js'
 import { setupCanvas } from './core/SetupCanvas.js'
+import { tickAttract } from './systems/SkillSystem.js'
 
 class CosmicDevourer {
   constructor() {
@@ -39,7 +40,9 @@ class CosmicDevourer {
     this.player = null
     this.entities = []
     this.gameRunning = false
-    this.keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false }
+    this.keys = {}
+    this.mouseDirection = null
+    this.moveDirection = null
     this.lastSpawnTime = 0
     this.baseSpawnInterval = gameRules.entities.spawnInterval
     this.spawnInterval = this.baseSpawnInterval
@@ -47,8 +50,8 @@ class CosmicDevourer {
     this.eatCount = 0
     this.lastEatTime = Date.now()
     this.eatSpeed = 0
-    this.starOffsetX = 0
-    this.starOffsetY = 0
+    this.mana = gameRules.skills.manaMax
+    this.dashCooldown = 0
 
     this.init()
   }
@@ -66,6 +69,7 @@ class CosmicDevourer {
     spawnEntities(this.engine, this.entities, this.player)
     this.gameRunning = true
     updatePlayerInfo(this)
+    updateSkillUI(this)
     this.gameLoop()
   }
 
@@ -78,8 +82,10 @@ class CosmicDevourer {
     this.eatSpeed = 0
     this.spawnInterval = this.baseSpawnInterval
     this.viewWidth = gameRules.view.initialViewWidth
-    this.starOffsetX = 0
-    this.starOffsetY = 0
+    this.moveDirection = null
+    this.mouseDirection = null
+    this.mana = gameRules.skills.manaMax
+    this.dashCooldown = 0
   }
 
   gameOver() {
@@ -88,6 +94,7 @@ class CosmicDevourer {
 
   updatePlayerInfo() {
     updatePlayerInfo(this)
+    updateSkillUI(this)
   }
 
   gameLoop() {
@@ -95,18 +102,45 @@ class CosmicDevourer {
 
     try {
       handleKeyboardMovement(this)
+      updateEntities(this)
+      checkAndSpawnEntities(this)
 
+      if (this.dashCooldown > 0) this.dashCooldown--
       if (this.player) {
-        const cx = window.innerWidth / 2
-        const cy = window.innerHeight / 2
-        Matter.Body.setPosition(this.player, { x: cx, y: cy })
+        this.player.dashCooldown = this.dashCooldown
       }
 
-      checkAndSpawnEntities(this)
-      updateEntities(this)
+      tickAttract(this)
+
+      this.mana = Math.min(gameRules.skills.manaMax, this.mana + gameRules.skills.manaRegen)
+
+      Matter.Engine.update(this.engine, 1000 / 60)
+
+      if (this.player) {
+        const worldW = gameRules.world.width
+        const worldH = gameRules.world.height
+        const r = this.player.circleRadius
+        const px = Math.max(r, Math.min(worldW - r, this.player.position.x))
+        const py = Math.max(r, Math.min(worldH - r, this.player.position.y))
+        Matter.Body.setPosition(this.player, { x: px, y: py })
+      }
+
+      this.entities.forEach(e => {
+        if (e.label === 'entity' || e.label === 'predator') {
+          const worldW = gameRules.world.width
+          const worldH = gameRules.world.height
+          const r = e.circleRadius || 10
+          const nx = Math.max(r, Math.min(worldW - r, e.position.x))
+          const ny = Math.max(r, Math.min(worldH - r, e.position.y))
+          if (nx !== e.position.x || ny !== e.position.y) {
+            Matter.Body.setPosition(e, { x: nx, y: ny })
+            Matter.Body.setVelocity(e, { x: 0, y: 0 })
+          }
+        }
+      })
+
       checkCollisions(this)
-      Matter.Engine.update(this.engine)
-      
+
       renderImages(this)
     } catch (error) {
       console.error('游戏循环错误:', error)

@@ -52,6 +52,41 @@
             pointer-events: auto;
         }
 
+        #playerInfo div {
+            margin-bottom: 3px;
+        }
+
+        #manaContainer {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 18px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #4a90d9;
+            border-radius: 9px;
+            overflow: hidden;
+            pointer-events: auto;
+        }
+
+        #manaBar {
+            height: 100%;
+            background: linear-gradient(90deg, #2060c0, #4a90d9, #6ab0ff);
+            border-radius: 9px;
+            transition: width 0.15s ease;
+        }
+
+        #manaLabel {
+            position: absolute;
+            top: -18px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #4a90d9;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
         #skills {
             position: absolute;
             top: 20px;
@@ -62,6 +97,7 @@
         }
 
         .skill-btn {
+            position: relative;
             padding: 10px 15px;
             background: rgba(0, 0, 0, 0.5);
             color: white;
@@ -70,10 +106,47 @@
             cursor: pointer;
             font-size: 14px;
             transition: all 0.3s ease;
+            overflow: hidden;
+            min-width: 90px;
         }
 
         .skill-btn:hover {
             background: rgba(76, 175, 80, 0.3);
+        }
+
+        .skill-btn .cooldown-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            transition: height 0.1s linear;
+            pointer-events: none;
+        }
+
+        .skill-btn .cooldown-text {
+            position: relative;
+            z-index: 1;
+        }
+
+        .skill-btn.ready {
+            border-color: #4CAF50;
+        }
+
+        .skill-btn.on-cooldown {
+            border-color: #666;
+            opacity: 0.7;
+        }
+
+        .skill-btn.no-mana {
+            border-color: #f44336;
+            opacity: 0.5;
+        }
+
+        .skill-btn.active {
+            border-color: #6ab0ff;
+            background: rgba(74, 144, 217, 0.3);
+            box-shadow: 0 0 8px rgba(74, 144, 217, 0.4);
         }
 
         #minimap {
@@ -212,9 +285,13 @@
                 <span id="moveSpeed">移动速度: 5</span>
             </div>
             <div id="skills">
-                <button class="skill-btn" id="skill1">Q: 冲刺</button>
-                <button class="skill-btn" id="skill2">W: 防护罩</button>
-                <button class="skill-btn" id="skill3">E: 吸引</button>
+                <button class="skill-btn" id="skill1"><span class="cooldown-text">Q: 冲刺</span><div class="cooldown-overlay" style="height: 0"></div></button>
+                <button class="skill-btn" id="skill2"><span class="cooldown-text">W: 防护罩</span><div class="cooldown-overlay" style="height: 0"></div></button>
+                <button class="skill-btn" id="skill3"><span class="cooldown-text">E: 吸引(按住)</span><div class="cooldown-overlay" style="height: 0"></div></button>
+            </div>
+            <div id="manaContainer">
+                <div id="manaLabel">能源</div>
+                <div id="manaBar"></div>
             </div>
             <div id="minimap"></div>
             <div id="dangerIndicator"></div>

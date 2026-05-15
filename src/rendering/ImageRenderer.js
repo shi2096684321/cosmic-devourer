@@ -1,13 +1,16 @@
 import { getTierConfig, getTierName } from '../systems/LevelSystem.js'
+import gameRules from '../../game_rules.js'
 
 let stars = null
 
 function generateStars() {
+  const worldW = gameRules.world.width
+  const worldH = gameRules.world.height
   stars = []
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 800; i++) {
     stars.push({
-      x: Math.random(),
-      y: Math.random(),
+      x: Math.random() * worldW,
+      y: Math.random() * worldH,
       r: Math.random() * 1.5 + 0.5,
       a: Math.random() * 0.6 + 0.4,
       twinkle: Math.random()
@@ -28,13 +31,20 @@ export function renderImages(game) {
 
   if (!stars) generateStars()
 
+  const playerX = game.player ? game.player.position.x : gameRules.world.width / 2
+  const playerY = game.player ? game.player.position.y : gameRules.world.height / 2
+  const worldW = gameRules.world.width
+  const worldH = gameRules.world.height
+
+  const cameraX = playerX - W / 2
+  const cameraY = playerY - H / 2
+
   const t = Date.now() * 0.001
-  const offX = game.starOffsetX || 0
-  const offY = game.starOffsetY || 0
   stars.forEach(s => {
+    const sx = s.x - cameraX
+    const sy = s.y - cameraY
+    if (sx < -2 || sx > W + 2 || sy < -2 || sy > H + 2) return
     const a = s.a * (0.7 + 0.3 * Math.sin(t * 3 + s.twinkle * 100))
-    const sx = ((s.x * W + offX) % W + W) % W
-    const sy = ((s.y * H + offY) % H + H) % H
     ctx.beginPath()
     ctx.arc(sx, sy, s.r, 0, Math.PI * 2)
     ctx.fillStyle = `rgba(255, 255, 255, ${a})`
@@ -47,10 +57,10 @@ export function renderImages(game) {
     const config = getTierConfig(e.CM || 0)
     const useImg = config && config.useImage
     const img = useImg ? game.loadedImages[config.imagePath] : null
-    const ok = img && img.complete
+    const ok = img && img.complete && img.naturalWidth > 0
 
-    const x = e.position.x
-    const y = e.position.y
+    const x = e.position.x - cameraX
+    const y = e.position.y - cameraY
     const r = e.circleRadius
 
     if (e.label !== 'player' && game.player) {
@@ -101,8 +111,8 @@ export function renderImages(game) {
       const nd = 1 / dist
       const sx = cx + dx * nd * pr
       const sy = cy + dy * nd * pr
-      const ex = sx + dx * nd * pr * 1.5
-      const ey = sy + dy * nd * pr * 1.5
+      const ex = cx + dx * nd * pr * 2.5
+      const ey = cy + dy * nd * pr * 2.5
       const aw = 8
       ctx.save()
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'

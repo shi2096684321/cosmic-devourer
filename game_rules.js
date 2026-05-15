@@ -63,9 +63,9 @@ const gameRules = {
     // === 太阳系（基础场地）===
     { name: '星尘', cmRequired: 0, imagePath: 'src/assets/me.png', imageWidth: 40, imageHeight: 40 },
     { name: '水星', cmRequired: 50, imagePath: 'src/assets/水星.jpeg', imageWidth: 40, imageHeight: 40 },
-    { name: '火星', cmRequired: 125, imagePath: 'src/assets/火星.png', imageWidth: 40, imageHeight: 40 },
+    { name: '火星', cmRequired: 125, imagePath: 'src/assets/火星.jpg', imageWidth: 40, imageHeight: 40 },
     { name: '金星', cmRequired: 225, imagePath: 'src/assets/金星.jpeg', imageWidth: 40, imageHeight: 40 },
-    { name: '地球', cmRequired: 350, imagePath: 'src/assets/地球.png', imageWidth: 40, imageHeight: 40 },
+    { name: '地球', cmRequired: 350, imagePath: 'src/assets/地球.jpeg', imageWidth: 40, imageHeight: 40 },
     { name: '海王星', cmRequired: 500, imagePath: 'src/assets/海王星.jpeg', imageWidth: 40, imageHeight: 40 },
     { name: '天王星', cmRequired: 675, imagePath: 'src/assets/天王星.jpeg', imageWidth: 40, imageHeight: 40 },
     { name: '土星', cmRequired: 875, imagePath: 'src/assets/土星.jpeg', imageWidth: 40, imageHeight: 40 },
@@ -92,8 +92,8 @@ const gameRules = {
   
   // 实体生成规则
   entities: {
-    initialCount: 80,         // 初始生成数量
-    initialPredatorCount: 5,  // 初始掠食者数量
+    initialCount: 120,        // 初始生成数量
+    initialPredatorCount: 3,  // 初始掠食者数量
     minSize: 3,               // 最小实体大小
     maxSize: 20,              // 最大实体大小
     minPredatorSize: 25,      // 最小掠食者大小
@@ -105,12 +105,12 @@ const gameRules = {
     minSpawnInterval: 500,    // 最小生成间隔（毫秒）
     spawnCountBase: 3,        // 基础生成数量
     maxEntityCount: 200,       // 最大同时存在的实体数量
-    edibleRatio: 0.65,        // 生成可吃球的比例（0-1，剩余为中等/大球）
+    edibleRatio: 0.85,        // 生成可吃球的比例（0-1，剩余为中等/大球）
   },
   
   // AI 行为规则
   ai: {
-    detectionRange: 250,       // AI 检测范围（像素）
+    detectionRange: 400,       // AI 检测范围（像素）
     smallSizeThreshold: 5,     // 小球阈值（半径 <= 此值视为小球，会逃跑）
     chaseProbability: 0.1,    // 每帧追逐/逃跑概率（越高反应越快）
   },
@@ -137,26 +137,37 @@ const gameRules = {
   
   // 技能系统
   skills: {
+    manaMax: 100,
+    manaRegen: 0.25,
     dash: {
-      cooldown: 60,            // 冷却时间（帧）
-      force: 0.05,             // 冲刺力
+      cooldown: 60,
+      manaCost: 20,
     },
     shield: {
-      duration: 3000,          // 持续时间（毫秒）
+      duration: 3000,
+      manaCost: 30,
     },
     attract: {
-      cooldown: 120,           // 冷却时间（帧）
-      range: 200,              // 吸引范围
-      force: 0.002,            // 吸引力
+      range: 400,
+      manaPerFrame: 1.2,
+      pullSpeed: 1.5,
     },
   },
   
+  // 世界地图
+  world: {
+    width: 8000,
+    height: 8000,
+  },
+
   // 移动规则
   movement: {
-    baseMoveDistance: 50,      // 基础移动距离
-    baseMoveMultiplier: 0.1,   // 基础移动乘数
-    moveMultiplier: 2,         // 移动乘数（用于计算实体移动速度）
-    maxEntitySpeed: 1,         // 实体最大速度
+    playerSpeed: 4,            // 玩家初始速度
+    minPlayerSpeed: 1,         // 玩家达到最大体积时的最低速度
+    baseMoveDistance: 50,
+    baseMoveMultiplier: 0.1,
+    moveMultiplier: 2,
+    maxEntitySpeed: 1,
   },
   
   // 其他规则

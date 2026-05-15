@@ -1,7 +1,6 @@
 import { World, Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
-import { calculateLevel } from './LevelSystem.js'
-import { shrinkOtherEntities, increaseView } from './ViewSystem.js'
+import { cmToRadius } from './LevelSystem.js'
 import { spawnSmallEntity } from '../entities/EntitySpawner.js'
 
 function removeEntity(world, entities, prey) {
@@ -18,20 +17,13 @@ export function checkDevour(game, eater, prey) {
   eater.CM += prey.CM * gameRules.devour.cmGainFactor
 
   const maxRadius = gameRules.player.maxRadius
-  const level = calculateLevel(eater.CM)
-  const levelBasedRadius = gameRules.player.initialRadius + (level - 1) * gameRules.levels.radiusPerLevel
-  const newRadius = Math.min(maxRadius, levelBasedRadius)
+  const newRadius = cmToRadius(eater.CM)
   const originalRadius = eater.circleRadius || gameRules.player.initialRadius
   const scaleFactor = newRadius / originalRadius
 
   if (scaleFactor >= 1 && newRadius <= maxRadius) {
     Body.scale(eater, scaleFactor, scaleFactor)
     eater.circleRadius = newRadius
-  } else {
-    if (game.viewWidth < gameRules.view.maxViewWidth) {
-      shrinkOtherEntities(game.entities)
-      increaseView(game)
-    }
   }
 
   game.eatCount++
@@ -57,10 +49,7 @@ export function checkDevour(game, eater, prey) {
 export function checkEntityDevour(engine, entities, eater, prey) {
   eater.CM += prey.CM * gameRules.devour.cmGainFactor
 
-  const maxRadius = gameRules.player.maxRadius
-  const level = calculateLevel(eater.CM)
-  const levelBasedRadius = gameRules.player.initialRadius + (level - 1) * gameRules.levels.radiusPerLevel
-  const newRadius = Math.min(maxRadius, levelBasedRadius)
+  const newRadius = cmToRadius(eater.CM)
 
   if (newRadius > eater.circleRadius) {
     const scaleFactor = newRadius / eater.circleRadius
