@@ -69,3 +69,17 @@ export function showGameOver(game) {
   document.getElementById('finalScore').textContent = `最终CM: ${Math.round(game.player.CM)}`
   document.getElementById('gameOverScreen').style.display = 'flex'
 }
+
+export function showVenueTransition(game) {
+  const venue = gameRules.venues.list[game.currentVenueIndex]
+  if (!venue) return
+  const el = document.getElementById('venueDisplay')
+  document.getElementById('venueName').textContent = venue.name
+  document.getElementById('venueSubtitle').textContent = venue.subtitle
+  el.classList.remove('show')
+  void el.offsetWidth
+  el.classList.add('show')
+  setTimeout(() => {
+    el.classList.remove('show')
+  }, 4000)
+}

@@ -17,16 +17,23 @@ export function getSpawnPosition(player) {
   }
 }
 
-export function getSpawnSize(player) {
+export function getSpawnSize(player, venue) {
   const playerRadius = player ? player.circleRadius : gameRules.player.initialRadius
   const minSize = gameRules.entities.minSize
   const maxSize = gameRules.entities.maxSize
   const edibleRatio = gameRules.entities.edibleRatio || 0.85
 
+  let capMaxSize = maxSize
+  if (venue) {
+    const maxEntityCm = venue.entityCmMax
+    const maxFromCm = maxEntityCm * gameRules.devour.cmToRadiusFactor
+    capMaxSize = Math.min(maxSize, maxFromCm)
+  }
+
   if (Math.random() < edibleRatio) {
     return Math.max(minSize, playerRadius * (0.15 + Math.random() * 0.35))
   } else {
-    return Math.max(minSize, Math.min(maxSize, playerRadius * (0.5 + Math.random() * 0.4)))
+    return Math.max(minSize, Math.min(capMaxSize, playerRadius * (0.5 + Math.random() * 0.4)))
   }
 }
 
@@ -83,14 +90,15 @@ function createPredatorBody(x, y, size, CM, isImage) {
   })
 }
 
-export function spawnEntities(engine, entities, player) {
+export function spawnEntities(engine, entities, player, venue) {
   const entityConfig = gameRules.appearance.entity
   const predatorConfig = gameRules.appearance.predator
-  const worldW = gameRules.world.width
-  const worldH = gameRules.world.height
 
-  for (let i = 0; i < gameRules.entities.initialCount; i++) {
-    const size = getSpawnSize(player)
+  const count = venue ? venue.entityCount : gameRules.entities.initialCount
+  const predatorCnt = venue ? venue.predatorCount : gameRules.entities.initialPredatorCount
+
+  for (let i = 0; i < count; i++) {
+    const size = getSpawnSize(player, venue)
     const CM = size * gameRules.devour.radiusToCmFactor
     const actualRadius = cmToRadius(CM)
     const pos = getSpawnPosition(player)
@@ -101,7 +109,7 @@ export function spawnEntities(engine, entities, player) {
     World.add(engine.world, entity)
   }
 
-  for (let i = 0; i < gameRules.entities.initialPredatorCount; i++) {
+  for (let i = 0; i < predatorCnt; i++) {
     const CM = getPredatorCM(player)
     const actualRadius = cmToRadius(CM)
     const pos = getSpawnPosition(player)
@@ -113,9 +121,51 @@ export function spawnEntities(engine, entities, player) {
   }
 }
 
-export function spawnSmallEntity(engine, entities, player) {
+export function clearAllEntities(engine, entities) {
+  for (let i = entities.length - 1; i >= 0; i--) {
+    if (entities[i].label === 'player') continue
+    try {
+      World.remove(engine.world, entities[i])
+    } catch (e) { }
+    entities.splice(i, 1)
+  }
+}
+
+export function respawnForVenue(engine, entities, player, venue) {
+  if (!venue) return
+  clearAllEntities(engine, entities)
+
   const entityConfig = gameRules.appearance.entity
-  const size = getSpawnSize(player)
+  const predatorConfig = gameRules.appearance.predator
+
+  for (let i = 0; i < venue.entityCount; i++) {
+    const size = getSpawnSize(player, venue)
+    const CM = Math.max(gameRules.entities.minSize * gameRules.devour.radiusToCmFactor,
+      size * gameRules.devour.radiusToCmFactor)
+    const actualRadius = cmToRadius(CM)
+    const pos = getSpawnPosition(player)
+    const entity = createEntityBody(pos.x, pos.y, actualRadius, CM, entityConfig.useImage)
+    entity.circleRadius = actualRadius
+    setRandomVelocity(entity)
+    entities.push(entity)
+    World.add(engine.world, entity)
+  }
+
+  for (let i = 0; i < venue.predatorCount; i++) {
+    const CM = getPredatorCM(player)
+    const actualRadius = cmToRadius(CM)
+    const pos = getSpawnPosition(player)
+    const predator = createPredatorBody(pos.x, pos.y, actualRadius, CM, predatorConfig.useImage)
+    predator.circleRadius = actualRadius
+    setRandomVelocity(predator)
+    entities.push(predator)
+    World.add(engine.world, predator)
+  }
+}
+
+export function spawnSmallEntity(engine, entities, player, venue) {
+  const entityConfig = gameRules.appearance.entity
+  const size = getSpawnSize(player, venue)
   const CM = size * gameRules.devour.radiusToCmFactor
   const actualRadius = cmToRadius(CM)
   const pos = getSpawnPosition(player)
@@ -138,8 +188,11 @@ export function checkAndSpawnEntities(game) {
   const worldW = gameRules.world.width
   const worldH = gameRules.world.height
 
+  const venueList = gameRules.venues.list
+  const venue = venueList[Math.min(game.currentVenueIndex || 0, venueList.length - 1)]
+
   for (let i = 0; i < spawnCount; i++) {
-    const size = getSpawnSize(game.player)
+    const size = getSpawnSize(game.player, venue)
     const CM = size * gameRules.devour.radiusToCmFactor
     const actualRadius = cmToRadius(CM)
 

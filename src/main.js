@@ -5,12 +5,12 @@ import gameRules from '../game_rules.js'
 import { validateGameRules } from './core/ConfigValidator.js'
 import { preloadImages } from './core/ResourceLoader.js'
 import { createPlayer, handleKeyboardMovement } from './entities/Player.js'
-import { spawnEntities, checkAndSpawnEntities } from './entities/EntitySpawner.js'
+import { spawnEntities, checkAndSpawnEntities, respawnForVenue } from './entities/EntitySpawner.js'
 import { updateEntities } from './systems/AISystem.js'
 import { checkCollisions } from './systems/CollisionSystem.js'
 import { renderImages } from './rendering/ImageRenderer.js'
 import { setupEventListeners } from './input/InputManager.js'
-import { updatePlayerInfo, updateSkillUI, showGameOver } from './ui/HUD.js'
+import { updatePlayerInfo, updateSkillUI, showGameOver, showVenueTransition } from './ui/HUD.js'
 import { setupCanvas } from './core/SetupCanvas.js'
 import { tickAttract } from './systems/SkillSystem.js'
 
@@ -52,6 +52,8 @@ class CosmicDevourer {
     this.eatSpeed = 0
     this.mana = gameRules.skills.manaMax
     this.dashCooldown = 0
+    this.currentVenueIndex = 0
+    this.venueTransition = null
 
     this.init()
   }
@@ -66,7 +68,7 @@ class CosmicDevourer {
     this.player = createPlayer()
     this.entities.push(this.player)
     Matter.World.add(this.engine.world, this.player)
-    spawnEntities(this.engine, this.entities, this.player)
+    spawnEntities(this.engine, this.entities, this.player, gameRules.venues.list[0])
     this.gameRunning = true
     updatePlayerInfo(this)
     updateSkillUI(this)
@@ -86,6 +88,8 @@ class CosmicDevourer {
     this.mouseDirection = null
     this.mana = gameRules.skills.manaMax
     this.dashCooldown = 0
+    this.currentVenueIndex = 0
+    this.venueTransition = null
   }
 
   gameOver() {
@@ -115,6 +119,28 @@ class CosmicDevourer {
       this.mana = Math.min(gameRules.skills.manaMax, this.mana + gameRules.skills.manaRegen)
 
       Matter.Engine.update(this.engine, 1000 / 60)
+
+      if (this.player && this.player.evolving) {
+        const elapsed = Date.now() - this.player.evolutionStartTime
+        if (elapsed >= gameRules.player.evolutionDuration) {
+          this.player.evolving = false
+          this.player.controlsDisabled = false
+
+          const venueList = gameRules.venues.list
+          const nextIdx = this.currentVenueIndex + 1
+          if (nextIdx < venueList.length && this.player.CM >= venueList[nextIdx].minCm) {
+            this.venueTransition = {
+              from: this.currentVenueIndex,
+              to: nextIdx,
+              startTime: Date.now(),
+              duration: gameRules.venues.transitionDuration
+            }
+            this.currentVenueIndex = nextIdx
+            respawnForVenue(this.engine, this.entities, this.player, venueList[nextIdx])
+            showVenueTransition(this)
+          }
+        }
+      }
 
       if (this.player) {
         const worldW = gameRules.world.width

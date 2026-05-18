@@ -8,6 +8,7 @@ const gameRules = {
     initialSpeed: 0.25,          // 初始移动速度
     maxRadius: 100,            // 最大半径
     invincibilityDuration: 5000, // 初始无敌时间（毫秒）
+    evolutionDuration: 6000,      // 进化动画持续时间（毫秒）
   },
   
   // 实体外观配置
@@ -158,6 +159,77 @@ const gameRules = {
   world: {
     width: 8000,
     height: 8000,
+  },
+
+  // 场地配置（依据 planet_evolution_path.md）
+  venues: {
+    transitionDuration: 3000,
+    list: [
+      {
+        name: '太阳系',
+        subtitle: '银河系·新手入门',
+        minCm: 0,
+        entityCmMin: 0,
+        entityCmMax: 25,
+        entityCount: 120,
+        predatorCount: 3,
+        bgColor: '#000011',
+        nebulaHue: 220,
+        nebulaIntensity: 0.04,
+        starHueCenter: 0,
+        starHueSpread: 360,
+        starSat: 5,
+        starLight: 95,
+      },
+      {
+        name: '半人马座阿尔法星系',
+        subtitle: '近邻星系·中级挑战',
+        minCm: 1100,
+        entityCmMin: 0,
+        entityCmMax: 45,
+        entityCount: 100,
+        predatorCount: 4,
+        bgColor: '#020015',
+        nebulaHue: 40,
+        nebulaIntensity: 0.06,
+        starHueCenter: 35,
+        starHueSpread: 50,
+        starSat: 25,
+        starLight: 88,
+      },
+      {
+        name: '仙女座星系',
+        subtitle: 'M31·高阶挑战',
+        minCm: 2975,
+        entityCmMin: 0,
+        entityCmMax: 65,
+        entityCount: 80,
+        predatorCount: 5,
+        bgColor: '#020010',
+        nebulaHue: 280,
+        nebulaIntensity: 0.08,
+        starHueCenter: 290,
+        starHueSpread: 60,
+        starSat: 35,
+        starLight: 82,
+      },
+      {
+        name: '涡状星系',
+        subtitle: 'M51·终极挑战',
+        minCm: 5300,
+        entityCmMin: 0,
+        entityCmMax: 90,
+        entityCount: 60,
+        predatorCount: 6,
+        bgColor: '#030008',
+        nebulaHue: 340,
+        nebulaIntensity: 0.10,
+        starHueCenter: 350,
+        starHueSpread: 50,
+        starSat: 45,
+        starLight: 78,
+      },
+    ],
   },
 
   // 移动规则

@@ -10,7 +10,7 @@ description: "寰宇吞噬体 (Cosmic Devourer) - 太空题材吞噬成长游戏
 ## 入口 & 主循环
 
 - `index.html` → `src/main.js` (class `CosmicDevourer`)
-- 游戏循环: `handleKeyboardMovement` → `updateEntities(AI)` → `checkAndSpawnEntities` → `Engine.update(1000/60)` → 边界钳制 → `checkCollisions` → `renderImages`
+- 游戏循环: `handleKeyboardMovement` → `updateEntities(AI)` → `checkAndSpawnEntities` → `tickAttract` → 蓝量恢复 → `Engine.update(1000/60)` → 进化计时 → 边界钳制 → `checkCollisions` → `renderImages`
 - Matter.js 用于物理计算(velocity → 位置推导), **不使用** Matter.js 内置 Render 渲染器
 
 ## 核心架构 —— 有界地图 + 相机跟随

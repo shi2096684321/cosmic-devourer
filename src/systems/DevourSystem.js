@@ -1,6 +1,6 @@
 import { World, Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
-import { cmToRadius } from './LevelSystem.js'
+import { cmToRadius, calculateLevel } from './LevelSystem.js'
 import { spawnSmallEntity } from '../entities/EntitySpawner.js'
 
 function removeEntity(world, entities, prey) {
@@ -17,13 +17,22 @@ export function checkDevour(game, eater, prey) {
   eater.CM += prey.CM * gameRules.devour.cmGainFactor
 
   const maxRadius = gameRules.player.maxRadius
-  const newRadius = cmToRadius(eater.CM)
+  const newRadius = Math.min(maxRadius, cmToRadius(eater.CM))
   const originalRadius = eater.circleRadius || gameRules.player.initialRadius
-  const scaleFactor = newRadius / originalRadius
-
-  if (scaleFactor >= 1 && newRadius <= maxRadius) {
+  if (newRadius > originalRadius && newRadius <= maxRadius) {
+    const scaleFactor = newRadius / originalRadius
     Body.scale(eater, scaleFactor, scaleFactor)
-    eater.circleRadius = newRadius
+  }
+  eater.circleRadius = newRadius
+
+  if (eater.label === 'player') {
+    const newLevel = calculateLevel(eater.CM)
+    if (newLevel > eater.lastLevel) {
+      eater.lastLevel = newLevel
+      eater.evolutionStartTime = Date.now()
+      eater.evolving = true
+      eater.controlsDisabled = true
+    }
   }
 
   game.eatCount++
@@ -42,7 +51,9 @@ export function checkDevour(game, eater, prey) {
   removeEntity(game.engine.world, game.entities, prey)
 
   if (Math.random() < 0.7) {
-    spawnSmallEntity(game.engine, game.entities, eater)
+    const ven = game.currentVenueIndex
+    const venue = ven != null ? gameRules.venues.list[Math.min(ven, gameRules.venues.list.length - 1)] : void 0
+    spawnSmallEntity(game.engine, game.entities, eater, venue)
   }
 }
 

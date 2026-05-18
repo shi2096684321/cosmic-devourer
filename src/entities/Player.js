@@ -1,17 +1,19 @@
 import { Bodies, Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
+import { calculateLevel } from '../systems/LevelSystem.js'
 
 export function createPlayer() {
   const playerConfig = gameRules.appearance.player
   const worldW = gameRules.world.width
   const worldH = gameRules.world.height
+  const initialCM = gameRules.player.initialRadius * gameRules.devour.radiusToCmFactor
   const player = Bodies.circle(
     worldW / 2,
     worldH / 2,
     gameRules.player.initialRadius,
     {
       label: 'player',
-      CM: gameRules.player.initialRadius * gameRules.devour.radiusToCmFactor,
+      CM: initialCM,
       render: playerConfig.useImage ? { visible: false } : {
         fillStyle: playerConfig.fillStyle,
         strokeStyle: playerConfig.strokeStyle,
@@ -24,6 +26,10 @@ export function createPlayer() {
     }
   )
   player.circleRadius = gameRules.player.initialRadius
+  player.evolving = false
+  player.evolutionStartTime = 0
+  player.lastLevel = calculateLevel(initialCM)
+  player.controlsDisabled = false
 
   setTimeout(() => {
     if (player) player.isInvincible = false
@@ -34,6 +40,11 @@ export function createPlayer() {
 
 export function handleKeyboardMovement(game) {
   if (!game.player) return
+  if (game.player.controlsDisabled || game.player.evolving) {
+    Body.setVelocity(game.player, { x: 0, y: 0 })
+    game.moveDirection = null
+    return
+  }
 
   let vx = 0
   let vy = 0

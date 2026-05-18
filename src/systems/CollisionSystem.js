@@ -17,7 +17,7 @@ export function checkCollisions(game) {
 
     if (other.label === 'entity') {
       if (other.circleRadius >= game.player.circleRadius) {
-        if (!game.player.shield && !game.player.isInvincible) {
+        if (!game.player.shield && !game.player.isInvincible && !game.player.evolving) {
           game.gameOver()
         }
       } else {
@@ -59,7 +59,7 @@ function shouldCheckCollision(bodyA, bodyB, distance) {
 function checkPredatorCollision(game, predator) {
   try {
     if (predator.CM >= game.player.CM) {
-      if (!game.player.shield && !game.player.isInvincible) {
+      if (!game.player.shield && !game.player.isInvincible && !game.player.evolving) {
         game.gameOver()
       }
     } else {
