@@ -39,6 +39,13 @@ export function checkDevour(game, eater, prey) {
   const currentTime = Date.now()
   const timeElapsed = (currentTime - game.lastEatTime) / 1000
 
+  if (eater.label === 'player') {
+    if (game.lastEatMoment > 0 && currentTime - game.lastEatMoment < 300) {
+      game.doubleEatCount++
+    }
+    game.lastEatMoment = currentTime
+  }
+
   if (timeElapsed > 0) {
     game.eatSpeed = game.eatCount / timeElapsed
     const entityCount = game.entities.filter(e => e.label === 'entity' || e.label === 'predator').length

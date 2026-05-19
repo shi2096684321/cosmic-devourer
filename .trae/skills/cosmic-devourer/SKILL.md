@@ -46,9 +46,9 @@ description: "寰宇吞噬体 (Cosmic Devourer) - 太空题材吞噬成长游戏
 | `src/systems/LevelSystem.js` | `calculateLevel(CM)`, `cmToRadius(CM)`, `getTierConfig(CM)`, `getTierName(CM)` |
 | `src/systems/ViewSystem.js` | 已废弃(有界地图不需要反向缩放), 函数体为空 |
 | `src/systems/SkillSystem.js` | `useSkill()`: Q(冲刺 velocity) W(护盾 flag); `tickAttract()`: E(按住持续吸引, setPosition 匀速拉近) — 受蓝量限制 |
-| `src/rendering/ImageRenderer.js` | **核心渲染**: 星空背景(世界坐标) + 实体(相机偏移) + 方向箭头(屏幕中央) + 威胁圈 + 名称标签 |
+| `src/rendering/ImageRenderer.js` | **核心渲染**: 场地背景(星云+星星色系) + 玩家永久3D大气 + 进化光效(粒子/能量弧/冲击环) + 等级提示文字 + 实体(相机偏移) + 方向箭头(屏幕中央) + 威胁圈 + 名称标签 |
 | `src/input/InputManager.js` | 键盘/鼠标(世界坐标方向)/UI按钮事件绑定 |
-| `src/ui/HUD.js` | 左上角信息面板 + 蓝条 + 技能冷却UI更新 |
+| `src/ui/HUD.js` | 左上角信息面板 + 蓝条 + 技能冷却UI更新 + `showVenueTransition()` 场地转换提示 |
 | `src/core/ResourceLoader.js` | 图片预加载 |
 | `src/core/SetupCanvas.js` | Canvas 尺寸初始化 |
 | `src/core/ConfigValidator.js` | 配置校验 |
@@ -60,8 +60,34 @@ description: "寰宇吞噬体 (Cosmic Devourer) - 太空题材吞噬成长游戏
    - CM 14~50(Level 1 后半段): Level 1 内线性插值 7→12
    - CM ≥ 50(Level 2+): 每等级内平滑插值, 最大 100
 2. **等级(Level)**: `calculateLevel(CM)` — 每级 CM 需求递增: `50 + (level-1)×25`
-3. **进化阶段(Tier)**: `game_rules.js` 中 24 个阶段(星尘→涡状核心星), 每个有独立图片和名称
-4. **渲染**: `getTierConfig(CM)` 自动匹配进化图片, **所有实体(玩家+AI)共用此逻辑**
+3. **进化触发**: 仅在等级提升时触发 — 吃球即时变大，`calculateLevel(CM) > player.lastLevel` 时启动进化动画
+4. **进化期间**: `player.controlsDisabled = true` (禁止移动/技能), `player.evolving = true` (无敌), 持续 `evolutionDuration` ms
+5. **进化阶段(Tier)**: `game_rules.js` 中 24 个阶段(星尘→涡状核心星), 每个有独立图片和名称
+6. **进化特效**: 屏幕中央显示 "等级提升! + Lv.X 星名"(脉冲缩放+金色发光), 5层粒子光效(爆发粒子+能量弧+冲击环+涡旋团+冰晶)
+7. **渲染**: `getTierConfig(CM)` 自动匹配进化图片, **所有实体(玩家+AI)共用此逻辑**
+
+## 场地系统（4 星系）
+
+依据 `planet_evolution_path.md`，4 个场地随玩家 CM 增长自动转换：
+
+| 场地 | CM阈值 | 实体CM上限 | 实体数 | 掠食者 | 背景色系 | 星云色 |
+|------|--------|-----------|--------|--------|----------|--------|
+| 太阳系 | 0 | 25 | 120 | 3 | 深蓝黑 | 蓝色 |
+| 半人马座阿尔法星系 | 1100 | 45 | 100 | 4 | 暖黑 | 橙黄色 |
+| 仙女座星系 M31 | 2975 | 65 | 80 | 5 | 紫黑 | 紫色 |
+| 涡状星系 M51 | 5300 | 90 | 60 | 6 | 暗黑 | 粉色 |
+
+**转换机制**：
+- 进化结束后检测 `CM >= nextVenue.minCm` → 触发转换
+- `respawnForVenue()`: 清空所有旧实体（保留玩家）→ 按新场地配置重生
+- `renderVenueBackground()`: 3秒渐变过渡（背景色 + 3团星云 + 800颗星星色系）
+- `showVenueTransition()`: 屏幕中央大字提示（缩放弹入+3秒驻留+淡出）
+- 持续生成 (`checkAndSpawnEntities`) 受当前场地 `entityCmMax` 上限约束
+
+## 玩家视觉效果
+
+- **永久 3D 大气**: 6层云涡弧(正反向旋转) + 球体光影 + 涡旋团 + 辉光 + 50颗轨道冰晶 — 始终可见
+- **进化特效**: 仅在等级提升时触发（见进化系统）, 72粒子系统(爆发/火星/拖尾循环)
 
 ## 关键约定
 
@@ -90,8 +116,8 @@ description: "寰宇吞噬体 (Cosmic Devourer) - 太空题材吞噬成长游戏
 
 ## 当前实际状态
 
-- ✅ Canvas 渲染(自定义)、有界地图+相机跟随、velocity 驱动移动、吞噬成长、AI 行为(逃跑/追逐)、进化阶段+图片(损坏图片 fallback 纯色)、技能系统(QWE velocity/force) + 蓝条+冷却UI、HUD
-- ❌ 音效系统、小地图、引力扭曲效果、对象池、粒子系统
+- ✅ Canvas 渲染(自定义)、有界地图+相机跟随、velocity 驱动移动、吞噬成长、AI 行为(逃跑/追逐)、进化阶段+图片(损坏图片 fallback 纯色)、技能系统(QWE velocity/force) + 蓝条+冷却UI、HUD、等级提升进化动画+禁操+无敌+特效、4场地系统(自动转换/清场重生/背景渐变/文字提示)、玩家永久3D大气包围效果
+- ❌ 音效系统、小地图、引力扭曲效果、对象池
 
 ## 构建命令
 

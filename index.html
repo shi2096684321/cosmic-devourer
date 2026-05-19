@@ -74,7 +74,6 @@
             height: 100%;
             background: linear-gradient(90deg, #2060c0, #4a90d9, #6ab0ff);
             border-radius: 9px;
-            transition: width 0.15s ease;
         }
 
         #manaLabel {
@@ -285,6 +284,218 @@
             100% { opacity: 0; }
         }
 
+        #collectionBtn {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 22px;
+            background: rgba(20, 20, 40, 0.75);
+            color: #ffd700;
+            border: 1px solid #ffd700;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            letter-spacing: 2px;
+            pointer-events: auto;
+            transition: all 0.25s ease;
+            z-index: 3;
+        }
+        #collectionBtn:hover {
+            background: rgba(40, 40, 80, 0.85);
+            box-shadow: 0 0 12px rgba(255, 215, 0, 0.3);
+        }
+
+        #collectionPanel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 20, 0.95);
+            z-index: 8;
+            pointer-events: auto;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        #collectionPanel.open {
+            display: flex;
+            opacity: 1;
+        }
+
+        #collectionHeader {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 30px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.3);
+            flex-shrink: 0;
+        }
+        #collectionHeader h2 {
+            color: #ffd700;
+            font-size: 28px;
+            letter-spacing: 3px;
+            text-shadow: 0 0 15px rgba(255, 215, 0, 0.4);
+        }
+        #collectionCount {
+            color: #aaa;
+            font-size: 16px;
+        }
+        #closeCollection {
+            padding: 8px 20px;
+            background: rgba(255, 215, 0, 0.15);
+            color: #ffd700;
+            border: 1px solid #ffd700;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+        #closeCollection:hover {
+            background: rgba(255, 215, 0, 0.3);
+        }
+
+        #collectionGrid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 16px;
+            padding: 24px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .col-card {
+            width: 140px;
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            transition: all 0.25s ease;
+        }
+        .col-card.unlocked {
+            background: rgba(30, 30, 60, 0.7);
+            border: 1px solid rgba(100, 180, 255, 0.3);
+        }
+        .col-card.unlocked:hover {
+            border-color: rgba(100, 180, 255, 0.7);
+            background: rgba(40, 40, 80, 0.8);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(100, 180, 255, 0.2);
+        }
+        .col-card.locked {
+            background: rgba(15, 15, 30, 0.5);
+            border: 1px dashed rgba(80, 80, 80, 0.3);
+        }
+
+        .col-img-wrap {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 10px;
+            border-radius: 50%;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.4);
+        }
+        .col-img-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .col-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #444;
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .col-name {
+            font-size: 14px;
+            font-weight: bold;
+            color: #e0e0ff;
+            margin-bottom: 4px;
+        }
+        .col-name.locked-text {
+            color: #555;
+        }
+        .col-venue {
+            font-size: 11px;
+            color: #777;
+            margin-bottom: 2px;
+        }
+        .col-venue.locked-detail {
+            color: #444;
+        }
+        .col-cm {
+            font-size: 10px;
+            color: #5a8;
+        }
+        .col-cm.locked-detail {
+            color: #333;
+        }
+
+        .locked .col-img-wrap {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px dashed #333;
+        }
+
+        .col-divider {
+            width: 100%;
+            text-align: center;
+            padding: 16px 0 8px;
+            color: rgba(255, 215, 0, 0.4);
+            font-size: 13px;
+            letter-spacing: 3px;
+            border-top: 1px dashed rgba(255, 215, 0, 0.12);
+            margin-top: 8px;
+        }
+
+        .col-card.hidden-locked {
+            border: 1px dashed rgba(255, 215, 0, 0.2);
+            background: rgba(20, 15, 30, 0.55);
+        }
+        .col-card.hidden-locked .col-img-wrap {
+            border-color: rgba(255, 215, 0, 0.2);
+            background: rgba(10, 5, 20, 0.7);
+        }
+        .col-card.hidden-locked .col-placeholder {
+            color: rgba(255, 215, 0, 0.25);
+        }
+
+        .col-card.hidden-unlocked {
+            border: 1px solid rgba(255, 215, 0, 0.5);
+            background: rgba(30, 20, 40, 0.75);
+            box-shadow: 0 0 12px rgba(255, 215, 0, 0.12);
+        }
+        .col-card.hidden-unlocked:hover {
+            border-color: rgba(255, 215, 0, 0.8);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.25);
+            background: rgba(40, 25, 55, 0.85);
+        }
+
+        .col-desc {
+            font-size: 10px;
+            color: #8a8;
+            margin-bottom: 2px;
+            font-style: italic;
+        }
+
+        .col-riddle {
+            font-size: 9px;
+            color: rgba(255, 215, 0, 0.4);
+            margin-bottom: 4px;
+            font-style: italic;
+            line-height: 1.3;
+        }
+
         #finalScore {
             color: white;
             font-size: 24px;
@@ -331,7 +542,7 @@
                 <span id="moveSpeed">移动速度: 5</span>
             </div>
             <div id="skills">
-                <button class="skill-btn" id="skill1"><span class="cooldown-text">Q: 冲刺</span><div class="cooldown-overlay" style="height: 0"></div></button>
+                <button class="skill-btn" id="skill1"><span class="cooldown-text">Q: 加速(按住)</span><div class="cooldown-overlay" style="height: 0"></div></button>
                 <button class="skill-btn" id="skill2"><span class="cooldown-text">W: 防护罩</span><div class="cooldown-overlay" style="height: 0"></div></button>
                 <button class="skill-btn" id="skill3"><span class="cooldown-text">E: 吸引(按住)</span><div class="cooldown-overlay" style="height: 0"></div></button>
             </div>
@@ -344,6 +555,15 @@
             <div id="venueDisplay">
                 <span id="venueName"></span>
                 <span id="venueSubtitle"></span>
+            </div>
+            <button id="collectionBtn" style="display:none">★ 星图图鉴</button>
+            <div id="collectionPanel">
+                <div id="collectionHeader">
+                    <h2>★ 星图图鉴</h2>
+                    <span id="collectionCount">0/24</span>
+                    <button id="closeCollection">关闭</button>
+                </div>
+                <div id="collectionGrid"></div>
             </div>
         </div>
         <div id="startScreen">

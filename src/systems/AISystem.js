@@ -2,10 +2,11 @@ import { Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
 
 export function updateEntities(game) {
-  const aiConfig = gameRules.ai
-  const detectionRange = aiConfig.detectionRange
-  const smallThreshold = aiConfig.smallSizeThreshold
-  const chaseProb = aiConfig.chaseProbability
+  const detectionRange = game.aiDetectionRange || gameRules.ai.detectionRange
+  const smallThreshold = gameRules.ai.smallSizeThreshold
+  const chaseProb = game.aiChaseProbability || gameRules.ai.chaseProbability
+  const maxSpeed = game.aiMaxSpeed || gameRules.entities.maxSpeed
+  const pSpeedMult = game.predatorSpeedMult || 1
 
   game.entities.forEach(entity => {
     if (entity.label !== 'entity' && entity.label !== 'predator') return
@@ -15,7 +16,7 @@ export function updateEntities(game) {
     const radius = entity.circleRadius || 20
 
     if (entity.label === 'predator') {
-      updatePredatorAI(entity, game.entities, detectionRange, chaseProb)
+      updatePredatorAI(entity, game.entities, detectionRange, chaseProb, maxSpeed, pSpeedMult)
       return
     }
 
@@ -25,34 +26,34 @@ export function updateEntities(game) {
 
     if (radius <= smallThreshold && playerDist < detectionRange) {
       if (Math.random() < chaseProb * 1.5 && playerDist > 0) {
-        const speed = randomSpeed()
+        const speed = randomSpeed(maxSpeed)
         Body.setVelocity(entity, { x: (pdx / playerDist) * speed, y: (pdy / playerDist) * speed })
       }
       return
     }
 
     if (radius > smallThreshold) {
-      updateMediumAI(entity, game.entities, game.player, detectionRange, chaseProb)
+      updateMediumAI(entity, game.entities, game.player, detectionRange, chaseProb, maxSpeed)
       return
     }
 
-    randomWalk(entity)
+    randomWalk(entity, maxSpeed)
   })
 }
 
-function randomSpeed() {
-  return Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+function randomSpeed(maxSpeed) {
+  return Math.random() * (maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
 }
 
-function randomWalk(entity) {
+function randomWalk(entity, maxSpeed) {
   if (Math.random() < 0.02) {
     const angle = Math.random() * Math.PI * 2
-    const speed = randomSpeed()
+    const speed = randomSpeed(maxSpeed)
     Body.setVelocity(entity, { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed })
   }
 }
 
-function updatePredatorAI(entity, entities, detectionRange, chaseProb) {
+function updatePredatorAI(entity, entities, detectionRange, chaseProb, maxSpeed, pSpeedMult) {
   const ex = entity.position.x
   const ey = entity.position.y
   const radius = entity.circleRadius || 20
@@ -81,17 +82,17 @@ function updatePredatorAI(entity, entities, detectionRange, chaseProb) {
     const tdy = ey - closestTarget.position.y
     const tdist = Math.sqrt(tdx * tdx + tdy * tdy)
     if (tdist > 0) {
-      const speed = randomSpeed()
+      const speed = randomSpeed(maxSpeed) * pSpeedMult
       Body.setVelocity(entity, { x: (-tdx / tdist) * speed, y: (-tdy / tdist) * speed })
     }
   } else if (Math.random() < 0.02) {
     goRandom = true
   }
 
-  if (goRandom) randomWalk(entity)
+  if (goRandom) randomWalk(entity, maxSpeed)
 }
 
-function updateMediumAI(entity, entities, player, detectionRange, chaseProb) {
+function updateMediumAI(entity, entities, player, detectionRange, chaseProb, maxSpeed) {
   const ex = entity.position.x
   const ey = entity.position.y
   const radius = entity.circleRadius || 20
@@ -127,7 +128,7 @@ function updateMediumAI(entity, entities, player, detectionRange, chaseProb) {
   }
 
   if (Math.random() < chaseProb) {
-    const speed = randomSpeed()
+    const speed = randomSpeed(maxSpeed)
 
     if (closestThreat) {
       const t = closestThreat

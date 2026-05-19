@@ -8,7 +8,7 @@ const gameRules = {
     initialSpeed: 0.25,          // 初始移动速度
     maxRadius: 100,            // 最大半径
     invincibilityDuration: 5000, // 初始无敌时间（毫秒）
-    evolutionDuration: 6000,      // 进化动画持续时间（毫秒）
+    evolutionDuration: 5000,      // 进化动画持续时间（毫秒）
   },
   
   // 实体外观配置
@@ -90,6 +90,50 @@ const gameRules = {
     { name: '涡状巨行星A', cmRequired: 7025, imagePath: 'src/assets/涡状巨行星A.png', imageWidth: 40, imageHeight: 40 },
     { name: '涡状核心星', cmRequired: 7650, imagePath: 'src/assets/涡状核心星.png', imageWidth: 40, imageHeight: 40 },
   ],
+
+  // 隐藏星球图鉴（不显示在常规进化列表中，满足特殊条件后解锁）
+  hiddenTiers: [
+    {
+      name: '流浪行星',
+      desc: '在星际间流浪的孤独行星',
+      imagePath: 'src/assets/流浪行星.png',
+      imageWidth: 40, imageHeight: 40,
+      condition: { type: 'eat', value: 50 },
+      lockedRiddle: '在群星间汲取足够的养分…'
+    },
+    {
+      name: '脉冲星',
+      desc: '以极高频率辐射电磁波的中子星',
+      imagePath: 'src/assets/脉冲星.png',
+      imageWidth: 40, imageHeight: 40,
+      condition: { type: 'dashUses', value: 20 },
+      lockedRiddle: '反复撕裂空间，直到被宇宙记住…'
+    },
+    {
+      name: '暗物质星',
+      desc: '由暗物质构成的神秘天体，肉眼不可见',
+      imagePath: 'src/assets/暗物质星.png',
+      imageWidth: 40, imageHeight: 40,
+      condition: { type: 'doubleEat', value: 3 },
+      lockedRiddle: '在瞬息之间吞噬不止一个猎物…'
+    },
+    {
+      name: '蓝离散星',
+      desc: '星团中异常年轻的恒星，如同被时间遗忘',
+      imagePath: 'src/assets/蓝离散星.png',
+      imageWidth: 40, imageHeight: 40,
+      condition: { type: 'noDeathReachVenue', value: 3 },
+      lockedRiddle: '未被死亡触碰，便已抵达遥远的星河…'
+    },
+    {
+      name: '超新星遗迹',
+      desc: '恒星爆炸后残留的壮丽遗迹',
+      imagePath: 'src/assets/超新星遗迹.png',
+      imageWidth: 40, imageHeight: 40,
+      condition: { type: 'venueReach', value: 4 },
+      lockedRiddle: '走到星图的尽头，看万物终结之地…'
+    },
+  ],
   
   // 实体生成规则
   entities: {
@@ -116,6 +160,21 @@ const gameRules = {
     chaseProbability: 0.1,    // 每帧追逐/逃跑概率（越高反应越快）
   },
   
+  // 难度递进（基于玩家等级线性叠加）
+  difficulty: {
+    spawnIntervalBase: 1000,       // 基础生成间隔(ms)，等级越高间隔越短
+    spawnIntervalMin: 250,         // 生成间隔下限
+    spawnIntervalDecay: 0.055,     // 每级缩短比例
+    detectionBase: 400,            // AI 基础检测范围
+    detectionPerLevel: 16,         // 每级增加检测范围
+    chaseBase: 0.10,               // 基础追逐概率
+    chasePerLevel: 0.008,          // 每级增加概率
+    predatorSpeedBase: 0.35,       // 掠食者基础速度
+    predatorSpeedPerLevel: 0.020,  // 每级增加速度
+    entitySpeedBase: 0.15,         // 实体基础速度
+    entitySpeedPerLevel: 0.008,    // 每级增加速度
+  },
+  
   // 吞噬规则
   devour: {
     sizeRatio: 1.3,          // 吞噬大小比例（需要比猎物的半径大多少倍）
@@ -139,19 +198,22 @@ const gameRules = {
   // 技能系统
   skills: {
     manaMax: 100,
-    manaRegen: 0.25,
-    dash: {
-      cooldown: 60,
-      manaCost: 20,
+    manaRegen: 0.12,
+    speedBoost: {
+      multiplier: 2.5,
+      manaPerFrame: 0.7,
+      overheatCooldown: 90,
     },
     shield: {
       duration: 3000,
       manaCost: 30,
+      knockbackForce: 15,
     },
     attract: {
       range: 400,
       manaPerFrame: 1.2,
       pullSpeed: 1.5,
+      overheatCooldown: 120,
     },
   },
   
@@ -236,6 +298,7 @@ const gameRules = {
   movement: {
     playerSpeed: 4,            // 玩家初始速度
     minPlayerSpeed: 1,         // 玩家达到最大体积时的最低速度
+    speedCurveExponent: 1.5,   // 速度衰减曲线指数(>1=前期不掉速后期骤降, <1=前期骤降后期平缓, =1=线性)
     baseMoveDistance: 50,
     baseMoveMultiplier: 0.1,
     moveMultiplier: 2,

@@ -1,3 +1,4 @@
+import { Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
 import { checkDevour, checkEntityDevour } from './DevourSystem.js'
 
@@ -17,7 +18,10 @@ export function checkCollisions(game) {
 
     if (other.label === 'entity') {
       if (other.circleRadius >= game.player.circleRadius) {
-        if (!game.player.shield && !game.player.isInvincible && !game.player.evolving) {
+        if (game.player.shield) {
+          knockbackEnemy(game, other, dx, dy, distance)
+          game.player.shield = false
+        } else if (!game.player.isInvincible && !game.player.evolving) {
           game.gameOver()
         }
       } else {
@@ -59,7 +63,13 @@ function shouldCheckCollision(bodyA, bodyB, distance) {
 function checkPredatorCollision(game, predator) {
   try {
     if (predator.CM >= game.player.CM) {
-      if (!game.player.shield && !game.player.isInvincible && !game.player.evolving) {
+      if (game.player.shield) {
+        const dx = game.player.position.x - predator.position.x
+        const dy = game.player.position.y - predator.position.y
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1
+        knockbackEnemy(game, predator, dx, dy, dist)
+        game.player.shield = false
+      } else if (!game.player.isInvincible && !game.player.evolving) {
         game.gameOver()
       }
     } else {
@@ -93,4 +103,19 @@ function handleEntityCollision(game, a, b) {
       checkEntityDevour(game.engine, game.entities, b, a)
     }
   }
+}
+
+function knockbackEnemy(game, enemy, dx, dy, distance) {
+  const nx = dx / (distance || 1)
+  const ny = dy / (distance || 1)
+  const force = gameRules.skills.shield.knockbackForce
+  const knockDist = game.player.circleRadius + enemy.circleRadius + 40
+  Body.setPosition(enemy, {
+    x: game.player.position.x + nx * knockDist,
+    y: game.player.position.y + ny * knockDist
+  })
+  Body.setVelocity(enemy, {
+    x: nx * force,
+    y: ny * force
+  })
 }

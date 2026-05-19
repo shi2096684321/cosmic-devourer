@@ -1,4 +1,5 @@
 import { useSkill } from '../systems/SkillSystem.js'
+import { toggleCollection } from '../ui/CollectionPanel.js'
 
 export function setupEventListeners(game) {
   const canvas = game.canvas
@@ -27,8 +28,7 @@ export function setupEventListeners(game) {
 
   window.addEventListener('keydown', (e) => {
     game.keys[e.key] = true
-    if (e.key === 'q' || e.key === 'Q') useSkill(game, 'dash')
-    else if (e.key === 'w' || e.key === 'W') useSkill(game, 'shield')
+    if (e.key === 'w' || e.key === 'W') useSkill(game, 'shield')
   })
 
   window.addEventListener('keyup', (e) => {
@@ -45,11 +45,22 @@ export function setupEventListeners(game) {
     game.startGame()
   })
 
-  document.getElementById('skill1').addEventListener('click', () => useSkill(game, 'dash'))
+  document.getElementById('skill1').addEventListener('mousedown', () => { game.keys['q'] = true })
+  document.getElementById('skill1').addEventListener('mouseup', () => { game.keys['q'] = false })
+  document.getElementById('skill1').addEventListener('mouseleave', () => { game.keys['q'] = false })
+  document.getElementById('skill1').addEventListener('touchstart', (e) => { e.preventDefault(); game.keys['q'] = true })
+  document.getElementById('skill1').addEventListener('touchend', () => { game.keys['q'] = false })
   document.getElementById('skill2').addEventListener('click', () => useSkill(game, 'shield'))
   document.getElementById('skill3').addEventListener('mousedown', () => { game.keys['e'] = true })
   document.getElementById('skill3').addEventListener('mouseup', () => { game.keys['e'] = false })
   document.getElementById('skill3').addEventListener('mouseleave', () => { game.keys['e'] = false })
   document.getElementById('skill3').addEventListener('touchstart', (e) => { e.preventDefault(); game.keys['e'] = true })
   document.getElementById('skill3').addEventListener('touchend', () => { game.keys['e'] = false })
+
+  document.getElementById('collectionBtn').addEventListener('click', () => {
+    toggleCollection(game)
+  })
+  document.getElementById('closeCollection').addEventListener('click', () => {
+    toggleCollection(game)
+  })
 }

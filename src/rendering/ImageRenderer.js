@@ -182,6 +182,114 @@ function renderEvoEffects(game, ctx, px, py, pr) {
   ctx.fill()
 }
 
+function renderSpeedBoostEffect(ctx, px, py, pr, t, game) {
+  const boostRatio = 1
+  const auraR = pr * (1.4 + 0.12 * Math.sin(t * 12))
+  const auraAlpha = 0.15 + 0.06 * Math.sin(t * 10)
+  const auraGrad = ctx.createRadialGradient(px, py, pr * 0.8, px, py, auraR)
+  auraGrad.addColorStop(0, `rgba(255, 180, 30, ${auraAlpha * 0.6})`)
+  auraGrad.addColorStop(0.5, `rgba(255, 120, 10, ${auraAlpha * 0.35})`)
+  auraGrad.addColorStop(1, 'rgba(255, 60, 0, 0)')
+  ctx.beginPath()
+  ctx.arc(px, py, auraR, 0, Math.PI * 2)
+  ctx.fillStyle = auraGrad
+  ctx.fill()
+
+  if (!renderImages._speedTrails) renderImages._speedTrails = []
+  const trails = renderImages._speedTrails
+  const tailCount = 14
+
+  while (trails.length < tailCount) {
+    trails.push({ x: px, y: py, life: 0 })
+  }
+  while (trails.length > tailCount) {
+    trails.shift()
+  }
+
+  for (let i = trails.length - 1; i > 0; i--) {
+    trails[i] = { ...trails[i - 1], life: (trails.length - i) / trails.length }
+  }
+  trails[0] = { x: px, y: py, life: 1 }
+
+  for (let i = 1; i < trails.length; i++) {
+    const tr = trails[i]
+    const trAlpha = tr.life * 0.45 * boostRatio
+    if (trAlpha < 0.01) continue
+    const trSize = pr * (0.5 - i * 0.025)
+    ctx.beginPath()
+    ctx.arc(tr.x, tr.y, trSize, 0, Math.PI * 2)
+    ctx.fillStyle = `rgba(255, 140, 20, ${trAlpha})`
+    ctx.shadowColor = `rgba(255, 100, 10, ${trAlpha * 0.5})`
+    ctx.shadowBlur = trSize * 1.5
+    ctx.fill()
+    ctx.shadowBlur = 0
+  }
+
+  const streakCount = 6
+  for (let i = 0; i < streakCount; i++) {
+    const angle = t * 3 + i * 1.05
+    const streakAlpha = 0.08 + 0.04 * Math.sin(t * 8 + i)
+    ctx.beginPath()
+    ctx.arc(px, py, pr * (1.1 + (i % 3) * 0.15), angle, angle + 0.35)
+    ctx.strokeStyle = `rgba(255, 200, 50, ${streakAlpha})`
+    ctx.lineWidth = 2 + Math.sin(t * 5 + i)
+    ctx.lineCap = 'round'
+    ctx.stroke()
+  }
+}
+
+function renderBubbleShield(ctx, px, py, pr, game) {
+  if (!game.player || !game.player.shieldStartTime) return
+  const elapsed = Date.now() - game.player.shieldStartTime
+  const duration = gameRules.skills.shield.duration
+  const t = elapsed / duration
+  const fadeOut = t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1
+
+  const bubbleR = pr * 1.35
+  const wobble = Math.sin(elapsed * 0.004) * 3 + Math.sin(elapsed * 0.007 + 1.5) * 2
+
+  const grad = ctx.createRadialGradient(
+    px - pr * 0.25, py - pr * 0.25, pr * 0.55,
+    px, py, bubbleR + wobble
+  )
+  grad.addColorStop(0, `rgba(160, 220, 255, ${0.04 * fadeOut})`)
+  grad.addColorStop(0.8, `rgba(80, 170, 255, ${0.1 * fadeOut})`)
+  grad.addColorStop(0.93, `rgba(140, 220, 255, ${0.2 * fadeOut})`)
+  grad.addColorStop(1, `rgba(200, 240, 255, ${0.06 * fadeOut})`)
+
+  ctx.beginPath()
+  ctx.arc(px, py, bubbleR + wobble, 0, Math.PI * 2)
+  ctx.fillStyle = grad
+  ctx.fill()
+
+  ctx.beginPath()
+  ctx.arc(px - pr * 0.2, py - pr * 0.25, bubbleR * 0.55 + wobble * 0.3, -Math.PI * 0.7, -Math.PI * 0.15)
+  ctx.strokeStyle = `rgba(210, 245, 255, ${0.35 * fadeOut})`
+  ctx.lineWidth = 2.5
+  ctx.stroke()
+
+  const flickerCount = 10
+  for (let i = 0; i < flickerCount; i++) {
+    const angle = (elapsed * 0.0025 + i * 0.628) % (Math.PI * 2)
+    const bx = px + Math.cos(angle) * (bubbleR + wobble * 0.6)
+    const by = py + Math.sin(angle) * (bubbleR + wobble * 0.6)
+    const bp = (0.25 + 0.35 * Math.sin(elapsed * 0.008 + i * 2.1)) * fadeOut
+    if (bp < 0.05) continue
+    ctx.beginPath()
+    ctx.arc(bx, by, 1.5 + Math.sin(elapsed * 0.01 + i) * 0.8, 0, Math.PI * 2)
+    ctx.fillStyle = `rgba(200, 240, 255, ${bp})`
+    ctx.shadowColor = `rgba(180, 230, 255, ${bp * 0.5})`
+    ctx.shadowBlur = 3
+    ctx.fill()
+    ctx.shadowBlur = 0
+  }
+
+  ctx.beginPath()
+  ctx.arc(px, py, pr, 0, Math.PI * 2)
+  ctx.fillStyle = `rgba(140, 200, 255, ${0.04 * fadeOut})`
+  ctx.fill()
+}
+
 function renderPlanetAtmosphere(ctx, px, py, pr, time) {
   const lightX = px - pr * 0.45
   const lightY = py - pr * 0.45
@@ -503,6 +611,12 @@ export function renderImages(game) {
 
   if (game.player) {
     renderPlanetAtmosphere(ctx, W / 2, H / 2, game.player.circleRadius, now)
+    if (game.player.shield) {
+      renderBubbleShield(ctx, W / 2, H / 2, game.player.circleRadius, game)
+    }
+    if (game.speedBoostActive) {
+      renderSpeedBoostEffect(ctx, W / 2, H / 2, game.player.circleRadius, now, game)
+    }
   }
 
   if (game.player && game.player.evolving) {

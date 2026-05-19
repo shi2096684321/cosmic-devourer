@@ -11,8 +11,10 @@ import { checkCollisions } from './systems/CollisionSystem.js'
 import { renderImages } from './rendering/ImageRenderer.js'
 import { setupEventListeners } from './input/InputManager.js'
 import { updatePlayerInfo, updateSkillUI, showGameOver, showVenueTransition } from './ui/HUD.js'
+import { initCollection, tickCollection, renderCollectionIfDirty, toggleCollection } from './ui/CollectionPanel.js'
 import { setupCanvas } from './core/SetupCanvas.js'
-import { tickAttract } from './systems/SkillSystem.js'
+import { tickBoost, tickAttract } from './systems/SkillSystem.js'
+import { calculateLevel } from './systems/LevelSystem.js'
 
 class CosmicDevourer {
   constructor() {
@@ -46,14 +48,26 @@ class CosmicDevourer {
     this.lastSpawnTime = 0
     this.baseSpawnInterval = gameRules.entities.spawnInterval
     this.spawnInterval = this.baseSpawnInterval
+    this.aiDetectionRange = gameRules.ai.detectionRange
+    this.aiChaseProbability = gameRules.ai.chaseProbability
+    this.aiMaxSpeed = gameRules.entities.maxSpeed
     this.viewWidth = gameRules.view.initialViewWidth
     this.eatCount = 0
     this.lastEatTime = Date.now()
     this.eatSpeed = 0
     this.mana = gameRules.skills.manaMax
-    this.dashCooldown = 0
+    this.speedBoostCooldown = 0
+    this.speedBoostActive = false
+    this.attractOverheat = 0
     this.currentVenueIndex = 0
     this.venueTransition = null
+    this.dashUseCount = 0
+    this.doubleEatCount = 0
+    this.lastEatMoment = 0
+    this.hasNeverDied = true
+
+    initCollection(this)
+    this.collectionDirty = false
 
     this.init()
   }
@@ -70,6 +84,7 @@ class CosmicDevourer {
     Matter.World.add(this.engine.world, this.player)
     spawnEntities(this.engine, this.entities, this.player, gameRules.venues.list[0])
     this.gameRunning = true
+    document.getElementById('collectionBtn').style.display = 'block'
     updatePlayerInfo(this)
     updateSkillUI(this)
     this.gameLoop()
@@ -83,17 +98,44 @@ class CosmicDevourer {
     this.lastEatTime = Date.now()
     this.eatSpeed = 0
     this.spawnInterval = this.baseSpawnInterval
+    this.aiDetectionRange = gameRules.ai.detectionRange
+    this.aiChaseProbability = gameRules.ai.chaseProbability
+    this.aiMaxSpeed = gameRules.entities.maxSpeed
     this.viewWidth = gameRules.view.initialViewWidth
     this.moveDirection = null
     this.mouseDirection = null
     this.mana = gameRules.skills.manaMax
-    this.dashCooldown = 0
+    this.speedBoostCooldown = 0
+    this.speedBoostActive = false
+    this.attractOverheat = 0
     this.currentVenueIndex = 0
     this.venueTransition = null
+    this.dashUseCount = 0
+    this.doubleEatCount = 0
+    this.lastEatMoment = 0
+    this.hasNeverDied = true
   }
 
   gameOver() {
+    this.hasNeverDied = false
     showGameOver(this)
+  }
+
+  tickDifficulty() {
+    if (!this.player) return
+    const level = calculateLevel(this.player.CM)
+    const d = gameRules.difficulty
+
+    const decay = Math.min(0.95, (level - 1) * d.spawnIntervalDecay)
+    this.spawnInterval = Math.max(d.spawnIntervalMin, d.spawnIntervalBase * (1 - decay))
+
+    this.aiDetectionRange = d.detectionBase + (level - 1) * d.detectionPerLevel
+    this.aiChaseProbability = Math.min(0.35, d.chaseBase + (level - 1) * d.chasePerLevel)
+
+    this.aiMaxSpeed = Math.min(gameRules.movement.maxEntitySpeed,
+      d.entitySpeedBase + (level - 1) * d.entitySpeedPerLevel)
+
+    this.predatorSpeedMult = 1 + (level - 1) * (d.predatorSpeedPerLevel / d.predatorSpeedBase)
   }
 
   updatePlayerInfo() {
@@ -104,21 +146,30 @@ class CosmicDevourer {
   gameLoop() {
     if (!this.gameRunning) return
 
+    if (this.collectionOpen) {
+      tickCollection(this)
+      renderCollectionIfDirty(this)
+      requestAnimationFrame(() => this.gameLoop())
+      return
+    }
+
     try {
+      this.tickDifficulty()
       handleKeyboardMovement(this)
       updateEntities(this)
       checkAndSpawnEntities(this)
 
-      if (this.dashCooldown > 0) this.dashCooldown--
-      if (this.player) {
-        this.player.dashCooldown = this.dashCooldown
-      }
+      if (this.speedBoostCooldown > 0) this.speedBoostCooldown--
+      if (this.attractOverheat > 0) this.attractOverheat--
 
+      tickBoost(this)
       tickAttract(this)
 
       this.mana = Math.min(gameRules.skills.manaMax, this.mana + gameRules.skills.manaRegen)
 
       Matter.Engine.update(this.engine, 1000 / 60)
+
+      tickCollection(this)
 
       if (this.player && this.player.evolving) {
         const elapsed = Date.now() - this.player.evolutionStartTime

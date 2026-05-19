@@ -56,9 +56,10 @@ function getPredatorCM(player) {
   return cmMin + Math.floor(Math.random() * Math.max(1, cmMax - cmMin + 1))
 }
 
-function setRandomVelocity(entity) {
+function setRandomVelocity(entity, maxSpeed) {
+  const ms = maxSpeed || gameRules.entities.maxSpeed
   const angle = Math.random() * Math.PI * 2
-  const speed = Math.random() * (gameRules.entities.maxSpeed - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+  const speed = Math.random() * (ms - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
   Body.setVelocity(entity, { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed })
 }
 
@@ -203,7 +204,7 @@ export function checkAndSpawnEntities(game) {
 
     const entity = createEntityBody(x, y, actualRadius, CM, entityConfig.useImage)
     entity.circleRadius = actualRadius
-    setRandomVelocity(entity)
+    setRandomVelocity(entity, game.aiMaxSpeed)
     game.entities.push(entity)
     World.add(game.engine.world, entity)
   }

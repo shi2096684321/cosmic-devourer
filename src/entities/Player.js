@@ -20,7 +20,6 @@ export function createPlayer() {
         lineWidth: playerConfig.lineWidth
       },
       shield: false,
-      dashCooldown: 0,
       collisionFilter: { category: 0x0001, mask: 0 },
       isInvincible: true
     }
@@ -40,7 +39,7 @@ export function createPlayer() {
 
 export function handleKeyboardMovement(game) {
   if (!game.player) return
-  if (game.player.controlsDisabled || game.player.evolving) {
+  if (game.collectionOpen || game.player.controlsDisabled || game.player.evolving) {
     Body.setVelocity(game.player, { x: 0, y: 0 })
     game.moveDirection = null
     return
@@ -56,14 +55,14 @@ export function handleKeyboardMovement(game) {
 
   if (vx !== 0 || vy !== 0) {
     const len = Math.sqrt(vx * vx + vy * vy)
-    const speed = getPlayerMoveSpeed(game.player)
+    const speed = getPlayerMoveSpeed(game.player, game)
     game.moveDirection = { x: vx / len, y: vy / len }
     Body.setVelocity(game.player, {
       x: game.moveDirection.x * speed,
       y: game.moveDirection.y * speed
     })
   } else if (game.mouseDirection) {
-    const speed = getPlayerMoveSpeed(game.player)
+    const speed = getPlayerMoveSpeed(game.player, game)
     const dir = game.mouseDirection
     game.moveDirection = { x: dir.x, y: dir.y }
     Body.setVelocity(game.player, {
@@ -77,10 +76,14 @@ export function handleKeyboardMovement(game) {
   }
 }
 
-function getPlayerMoveSpeed(player) {
+function getPlayerMoveSpeed(player, game) {
   const maxRadius = gameRules.player.maxRadius
   const maxSpeed = gameRules.movement.playerSpeed
   const minSpeed = gameRules.movement.minPlayerSpeed
   const t = Math.min(1, (player.circleRadius || gameRules.player.initialRadius) / maxRadius)
-  return maxSpeed - (maxSpeed - minSpeed) * t
+  let speed = maxSpeed - (maxSpeed - minSpeed) * Math.pow(t, gameRules.movement.speedCurveExponent || 1.5)
+  if (game.speedBoostActive) {
+    speed *= gameRules.skills.speedBoost.multiplier
+  }
+  return speed
 }

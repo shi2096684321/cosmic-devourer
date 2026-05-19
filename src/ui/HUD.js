@@ -1,13 +1,16 @@
 import { calculateLevel, getTierName } from '../systems/LevelSystem.js'
 import gameRules from '../../game_rules.js'
 
-function getSpeedDisplay(player) {
+function getSpeedDisplay(player, game) {
   if (!player) return '0'
   const maxRadius = gameRules.player.maxRadius
   const maxSpeed = gameRules.movement.playerSpeed
   const minSpeed = gameRules.movement.minPlayerSpeed
   const t = Math.min(1, (player.circleRadius || gameRules.player.initialRadius) / maxRadius)
-  const speed = maxSpeed - (maxSpeed - minSpeed) * t
+  let speed = maxSpeed - (maxSpeed - minSpeed) * Math.pow(t, gameRules.movement.speedCurveExponent || 1.5)
+  if (game && game.speedBoostActive) {
+    speed *= gameRules.skills.speedBoost.multiplier
+  }
   return speed.toFixed(1)
 }
 
@@ -20,20 +23,24 @@ export function updatePlayerInfo(game) {
   const entityCount = game.entities.filter(e => e.label === 'entity' || e.label === 'predator').length
 
   document.getElementById('eatSpeed').textContent = `吃球速度: ${game.eatSpeed.toFixed(1)}/秒`
-  document.getElementById('spawnInterval').textContent = `生成间隔: ${Math.round(game.spawnInterval)}ms`
+  document.getElementById('spawnInterval').textContent = `生成间隔: ${Math.round(game.spawnInterval)}ms / 难度 Lv.${level}`
   document.getElementById('entityCount').textContent = `星球数量: ${entityCount}`
-  document.getElementById('moveSpeed').textContent = `移动速度: ${getSpeedDisplay(game.player)}`
+  document.getElementById('moveSpeed').textContent = `移动速度: ${getSpeedDisplay(game.player, game)}`
 }
 
-export function updateSkillUI(game) {
+export function updateManaBar(game) {
   const manaPct = (game.mana / gameRules.skills.manaMax) * 100
   document.getElementById('manaBar').style.width = manaPct + '%'
   document.getElementById('manaLabel').textContent = `能源 ${Math.round(game.mana)}/${gameRules.skills.manaMax}`
+}
+
+export function updateSkillUI(game) {
+  updateManaBar(game)
 
   const skillCooldowns = {
-    skill1: { cooldown: game.dashCooldown || 0, max: gameRules.skills.dash.cooldown, manaCost: gameRules.skills.dash.manaCost },
+    skill1: { cooldown: game.speedBoostCooldown || 0, max: gameRules.skills.speedBoost.overheatCooldown, manaCost: gameRules.skills.speedBoost.manaPerFrame },
     skill2: { cooldown: 0, max: 1, manaCost: gameRules.skills.shield.manaCost },
-    skill3: { cooldown: 0, max: 1, manaCost: gameRules.skills.attract.manaPerFrame }
+    skill3: { cooldown: game.attractOverheat || 0, max: gameRules.skills.attract.overheatCooldown, manaCost: gameRules.skills.attract.manaPerFrame }
   }
 
   Object.entries(skillCooldowns).forEach(([id, info]) => {
