@@ -499,6 +499,91 @@ function renderVenueBackground(game, ctx, W, H, cameraX, cameraY) {
   }
 }
 
+function render3DSphere(ctx, x, y, r, t, cfg) {
+  if (cfg.shadow && r > 8) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.ellipse(x + r * 0.15, y + r * 0.3, r * 0.7, r * 0.25, 0, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
+    ctx.filter = 'blur(3px)'
+    ctx.fill()
+    ctx.filter = 'none'
+    ctx.restore()
+  }
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.clip()
+
+  if (cfg.image) {
+    const s = r * 2 / Math.min(cfg.imgW, cfg.imgH)
+    ctx.drawImage(cfg.image, x - cfg.imgW * s / 2, y - cfg.imgH * s / 2, cfg.imgW * s, cfg.imgH * s)
+  } else {
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fillStyle = cfg.color
+    ctx.fill()
+  }
+
+  const lightGrad = ctx.createRadialGradient(
+    x - r * 0.35, y - r * 0.35, r * 0.1,
+    x + r * 0.3, y + r * 0.35, r * 1.1
+  )
+  lightGrad.addColorStop(0, 'rgba(255, 255, 255, 0.25)')
+  lightGrad.addColorStop(0.3, 'rgba(255, 255, 255, 0.06)')
+  lightGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0.15)')
+  lightGrad.addColorStop(1, 'rgba(0, 0, 0, 0.4)')
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.fillStyle = lightGrad
+  ctx.fill()
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(x, y, r * 0.96, 0, Math.PI * 2)
+  ctx.clip()
+
+  for (let i = 0; i < 3; i++) {
+    const bandOffset = (t * 0.4 + i * 2.1) % (Math.PI * 2)
+    const bandY = y + Math.sin(bandOffset) * r * 0.5
+    const bandAlpha = 0.03 + 0.02 * Math.sin(t * 2 + i * 3)
+    ctx.save()
+    ctx.beginPath()
+    ctx.ellipse(x, bandY, r * 1.1, r * 0.22, 0, 0, Math.PI * 2)
+    ctx.clip()
+    ctx.fillStyle = `rgba(255, 255, 255, ${bandAlpha})`
+    ctx.fillRect(x - r, bandY - r * 0.22, r * 2, r * 0.44)
+    ctx.restore()
+  }
+
+  ctx.restore()
+
+  ctx.beginPath()
+  ctx.arc(x - r * 0.35, y - r * 0.4, r * 0.18, 0, Math.PI * 2)
+  const specGrad = ctx.createRadialGradient(
+    x - r * 0.35, y - r * 0.4, 0,
+    x - r * 0.35, y - r * 0.4, r * 0.2
+  )
+  specGrad.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
+  specGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.15)')
+  specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)')
+  ctx.fillStyle = specGrad
+  ctx.fill()
+
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  const rimGrad = ctx.createRadialGradient(x, y, r * 0.85, x, y, r)
+  rimGrad.addColorStop(0, 'rgba(0,0,0,0)')
+  rimGrad.addColorStop(0.85, 'rgba(255,255,255,0.04)')
+  rimGrad.addColorStop(1, 'rgba(255,255,255,0.12)')
+  ctx.strokeStyle = rimGrad
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  ctx.restore()
+}
+
 export function renderImages(game) {
   const ctx = game.render.context
   const W = window.innerWidth
@@ -593,19 +678,21 @@ export function renderImages(game) {
       }
     }
 
+    const t = now
+
     if (ok) {
-      ctx.save()
-      ctx.beginPath()
-      ctx.arc(x, y, r, 0, Math.PI * 2)
-      ctx.clip()
-      const s = r * 2 / Math.min(config.imageWidth, config.imageHeight)
-      ctx.drawImage(img, x - config.imageWidth * s / 2, y - config.imageHeight * s / 2, config.imageWidth * s, config.imageHeight * s)
-      ctx.restore()
+      render3DSphere(ctx, x, y, r, t, {
+        shadow: (e.label !== 'player'),
+        image: img,
+        imgW: config.imageWidth,
+        imgH: config.imageHeight
+      })
     } else {
-      ctx.beginPath()
-      ctx.arc(x, y, r, 0, Math.PI * 2)
-      ctx.fillStyle = (e.render && e.render.fillStyle) || '#ffcc00'
-      ctx.fill()
+      const color = (e.render && e.render.fillStyle) || '#ffcc00'
+      render3DSphere(ctx, x, y, r, t, {
+        shadow: (e.label !== 'player'),
+        color
+      })
     }
   })
 
