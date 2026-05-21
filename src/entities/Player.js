@@ -61,15 +61,32 @@ export function handleKeyboardMovement(game) {
       x: game.moveDirection.x * speed,
       y: game.moveDirection.y * speed
     })
-  } else if (game.mouseDirection) {
+  } else if (game.wheel && game.wheel.active && (game.wheel.direction.x !== 0 || game.wheel.direction.y !== 0)) {
     const speed = getPlayerMoveSpeed(game.player, game)
-    const dir = game.mouseDirection
+    const dir = game.wheel.direction
     game.moveDirection = { x: dir.x, y: dir.y }
     Body.setVelocity(game.player, {
       x: dir.x * speed,
       y: dir.y * speed
     })
-    game.mouseDirection = null
+  } else if (game.mouseScreenPos) {
+    const cx = window.innerWidth / 2
+    const cy = window.innerHeight / 2
+    const dx = game.mouseScreenPos.x - cx
+    const dy = game.mouseScreenPos.y - cy
+    const dist = Math.sqrt(dx * dx + dy * dy)
+    const deadzone = gameRules.movement.mouseFollowDeadzone || 15
+    if (dist > deadzone) {
+      const speed = getPlayerMoveSpeed(game.player, game)
+      game.moveDirection = { x: dx / dist, y: dy / dist }
+      Body.setVelocity(game.player, {
+        x: game.moveDirection.x * speed,
+        y: game.moveDirection.y * speed
+      })
+    } else {
+      Body.setVelocity(game.player, { x: 0, y: 0 })
+      game.moveDirection = null
+    }
   } else {
     Body.setVelocity(game.player, { x: 0, y: 0 })
     game.moveDirection = null

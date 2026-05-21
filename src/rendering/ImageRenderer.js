@@ -5,6 +5,56 @@ let stars = null
 let evoParticles = []
 let wasEvolving = false
 
+const spherizedCache = new Map()
+
+function getSpherizedTexture(img) {
+  if (spherizedCache.has(img.src)) return spherizedCache.get(img.src)
+
+  const size = 200
+  const half = size / 2
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+
+  const srcCanvas = document.createElement('canvas')
+  srcCanvas.width = img.width
+  srcCanvas.height = img.height
+  const srcCtx = srcCanvas.getContext('2d')
+  srcCtx.drawImage(img, 0, 0)
+  const srcData = srcCtx.getImageData(0, 0, img.width, img.height).data
+
+  const imageData = ctx.createImageData(size, size)
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      const nx = (px - half) / half
+      const ny = (py - half) / half
+      const dist2 = nx * nx + ny * ny
+      const idx = (py * size + px) * 4
+
+      if (dist2 > 1) continue
+
+      const nz = Math.sqrt(1 - dist2)
+      const u = ((Math.atan2(nx, nz) / (Math.PI * 2)) + 0.5) * img.width
+      const v = (0.5 - Math.asin(ny) / Math.PI) * img.height
+
+      const sx = ((Math.floor(u) % img.width) + img.width) % img.width
+      const sy = Math.min(img.height - 1, Math.max(0, Math.floor(v)))
+      const si = (sy * img.width + sx) * 4
+
+      const edgeFade = Math.pow(nz, 1.8)
+      imageData.data[idx] = Math.round(srcData[si] * edgeFade)
+      imageData.data[idx + 1] = Math.round(srcData[si + 1] * edgeFade)
+      imageData.data[idx + 2] = Math.round(srcData[si + 2] * edgeFade)
+      imageData.data[idx + 3] = 255
+    }
+  }
+
+  ctx.putImageData(imageData, 0, 0)
+  spherizedCache.set(img.src, canvas)
+  return canvas
+}
+
 function initEvoParticles(px, py, pr) {
   evoParticles = []
   for (let i = 0; i < 40; i++) {
@@ -290,17 +340,163 @@ function renderBubbleShield(ctx, px, py, pr, game) {
   ctx.fill()
 }
 
-function renderPlanetAtmosphere(ctx, px, py, pr, time) {
-  const lightX = px - pr * 0.45
-  const lightY = py - pr * 0.45
-  const sphereGrad = ctx.createRadialGradient(lightX, lightY, pr * 0.1, px, py, pr * 1.02)
-  sphereGrad.addColorStop(0, 'rgba(180, 210, 255, 0.12)')
-  sphereGrad.addColorStop(0.4, 'rgba(80, 140, 220, 0.05)')
-  sphereGrad.addColorStop(0.7, 'rgba(20, 50, 120, 0.06)')
-  sphereGrad.addColorStop(0.9, 'rgba(10, 25, 80, 0.1)')
+function renderSwallowEffect(ctx, px, py, pr, game) {
+  if (!game.lastSwallowTime) return
+  const elapsed = Date.now() - game.lastSwallowTime
+  const se = gameRules.visualEffects.swallowEffect
+  const dur = se.ringDuration
+  if (elapsed >= dur) return
+
+  const progress = elapsed / dur
+  const alpha = 1 - progress
+
+  const ringR = pr * (1 + progress * 1.8)
+  ctx.beginPath()
+  ctx.arc(px, py, ringR, 0, Math.PI * 2)
+  ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.55})`
+  ctx.lineWidth = 2.5 * (1 - progress)
+  ctx.shadowColor = `rgba(255, 255, 255, ${alpha * 0.35})`
+  ctx.shadowBlur = 10 * alpha
+  ctx.stroke()
+  ctx.shadowBlur = 0
+
+  if (!renderImages._swallowParticles) renderImages._swallowParticles = []
+  const particles = renderImages._swallowParticles
+
+  if (elapsed < 30 && particles.length === 0) {
+    for (let i = 0; i < 15; i++) {
+      const angle = Math.random() * Math.PI * 2
+      const speed = pr * (0.03 + Math.random() * 0.07)
+      particles.push({
+        x: px, y: py,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        hue: 30 + Math.random() * 50,
+        size: 1 + Math.random() * 2.5
+      })
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]
+    p.life -= 0.025
+    if (p.life <= 0) {
+      particles.splice(i, 1)
+      continue
+    }
+    p.x += p.vx
+    p.y += p.vy
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2)
+    ctx.fillStyle = `hsla(${p.hue}, 100%, 70%, ${p.life * 0.7})`
+    ctx.shadowColor = `hsla(${p.hue}, 100%, 70%, ${p.life * 0.4})`
+    ctx.shadowBlur = p.size * 2
+    ctx.fill()
+    ctx.shadowBlur = 0
+  }
+}
+
+function renderWheel(game, ctx) {
+  if (!game.wheel || !game.wheel.active) return
+  const wc = gameRules.wheelControl
+  const cx = game.wheel.centerX
+  const cy = game.wheel.centerY
+  const hx = game.wheel.handleX
+  const hy = game.wheel.handleY
+  const R = wc.radius
+  const hR = wc.handleRadius
+  const hasDir = game.wheel.direction.x !== 0 || game.wheel.direction.y !== 0
+
+  ctx.save()
+
+  ctx.beginPath()
+  ctx.arc(cx, cy, R, 0, Math.PI * 2)
+  ctx.fillStyle = `rgba(20, 30, 60, ${wc.fillAlpha})`
+  ctx.fill()
+
+  ctx.beginPath()
+  ctx.arc(cx, cy, R, 0, Math.PI * 2)
+  ctx.strokeStyle = `rgba(140, 200, 255, ${wc.ringAlpha})`
+  ctx.lineWidth = wc.ringWidth
+  ctx.shadowColor = `rgba(100, 180, 255, ${wc.ringAlpha * 0.6})`
+  ctx.shadowBlur = 12
+  ctx.stroke()
+  ctx.shadowBlur = 0
+
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 - Math.PI / 2
+    const innerR = R * 0.72
+    const outerR = R * 0.82
+    ctx.beginPath()
+    ctx.moveTo(cx + Math.cos(angle) * innerR, cy + Math.sin(angle) * innerR)
+    ctx.lineTo(cx + Math.cos(angle) * outerR, cy + Math.sin(angle) * outerR)
+    ctx.strokeStyle = `rgba(160, 210, 255, ${wc.ringAlpha * 0.5})`
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+  }
+
+  ctx.beginPath()
+  ctx.arc(cx, cy, 4, 0, Math.PI * 2)
+  ctx.fillStyle = `rgba(255, 255, 255, ${wc.handleAlpha * 0.6})`
+  ctx.fill()
+
+  if (hasDir) {
+    const dx = hx - cx
+    const dy = hy - cy
+    const dist = Math.sqrt(dx * dx + dy * dy)
+    const ndx = dx / dist
+    const ndy = dy / dist
+    const innerStart = R * 0.15
+
+    ctx.beginPath()
+    ctx.moveTo(cx + ndx * innerStart, cy + ndy * innerStart)
+    ctx.lineTo(hx, hy)
+    ctx.strokeStyle = `rgba(255, 255, 255, ${wc.arrowAlpha})`
+    ctx.lineWidth = 2.5
+    ctx.lineCap = 'round'
+    ctx.shadowColor = `rgba(255, 255, 255, ${wc.arrowAlpha * 0.4})`
+    ctx.shadowBlur = 6
+    ctx.stroke()
+    ctx.shadowBlur = 0
+  }
+
+  const handleGrad = ctx.createRadialGradient(
+    hx - hR * 0.3, hy - hR * 0.3, hR * 0.1,
+    hx, hy, hR
+  )
+  handleGrad.addColorStop(0, `rgba(255, 255, 255, ${wc.handleAlpha})`)
+  handleGrad.addColorStop(0.5, `rgba(180, 220, 255, ${wc.handleAlpha * 0.7})`)
+  handleGrad.addColorStop(1, `rgba(80, 160, 240, ${wc.handleAlpha * 0.4})`)
+  ctx.beginPath()
+  ctx.arc(hx, hy, hR, 0, Math.PI * 2)
+  ctx.fillStyle = handleGrad
+  ctx.shadowColor = `rgba(140, 200, 255, ${wc.handleAlpha * 0.5})`
+  ctx.shadowBlur = 10
+  ctx.fill()
+  ctx.shadowBlur = 0
+
+  ctx.beginPath()
+  ctx.arc(hx, hy, hR, 0, Math.PI * 2)
+  ctx.strokeStyle = `rgba(255, 255, 255, ${wc.handleAlpha * 0.5})`
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+
+  ctx.restore()
+}
+
+function renderPlanetAtmosphere(ctx, px, py, pr, time, dangerFactor, breathFactor) {
+  const br = pr * breathFactor
+  const lightX = px - br * 0.45
+  const lightY = py - br * 0.45
+  const sphereGrad = ctx.createRadialGradient(lightX, lightY, br * 0.1, px, py, br * 1.02)
+  sphereGrad.addColorStop(0, `rgba(${180 + dangerFactor * 75}, ${210 - dangerFactor * 60}, ${255 - dangerFactor * 55}, ${0.12 + dangerFactor * 0.06})`)
+  sphereGrad.addColorStop(0.4, `rgba(${80 + dangerFactor * 80}, ${140 - dangerFactor * 60}, ${220 - dangerFactor * 60}, 0.05)`)
+  sphereGrad.addColorStop(0.7, `rgba(${20 + dangerFactor * 60}, ${50 - dangerFactor * 20}, ${120 - dangerFactor * 20}, ${0.06 + dangerFactor * 0.04})`)
+  sphereGrad.addColorStop(0.9, `rgba(${10 + dangerFactor * 40}, ${25 - dangerFactor * 10}, ${80 - dangerFactor * 10}, ${0.1 + dangerFactor * 0.05})`)
   sphereGrad.addColorStop(1, 'rgba(5, 10, 40, 0)')
   ctx.beginPath()
-  ctx.arc(px, py, pr, 0, Math.PI * 2)
+  ctx.arc(px, py, br, 0, Math.PI * 2)
   ctx.fillStyle = sphereGrad
   ctx.fill()
 
@@ -318,26 +514,28 @@ function renderPlanetAtmosphere(ctx, px, py, pr, time) {
       const seed = i * 137.5
       const baseAngle = seed * 0.01745 + time * layer.speed * ((i & 1) ? 1 : -1)
       const arcLen = Math.PI * (0.35 + 0.3 * Math.sin(time * 0.7 + seed * 3))
-      const midR = pr * ((layer.rMin + layer.rMax) / 2 + (layer.rMax - layer.rMin) * 0.3 * Math.sin(time * 0.45 + seed))
-      const wobble = pr * 0.02 * Math.sin(baseAngle * 3 + time * 1.3)
+      const midR = br * ((layer.rMin + layer.rMax) / 2 + (layer.rMax - layer.rMin) * 0.3 * Math.sin(time * 0.45 + seed))
+      const wobble = br * 0.02 * Math.sin(baseAngle * 3 + time * 1.3)
       const dist = midR + wobble
       const pulse = 0.5 + 0.5 * Math.sin(time * 1.1 + seed)
       const alpha = layer.alpha * (0.55 + 0.45 * pulse)
-      const lw = pr * layer.lwMul * (0.65 + 0.35 * pulse)
+      const lw = br * layer.lwMul * (0.65 + 0.35 * pulse)
 
       const lightFactor = 0.5 + 0.5 * Math.cos(baseAngle - Math.PI * 0.75)
       const finalAlpha = alpha * (0.55 + 0.45 * lightFactor)
 
+      const hueShift = layer.hue - dangerFactor * 20
+
       ctx.beginPath()
       ctx.arc(px, py, dist, baseAngle, baseAngle + arcLen)
-      ctx.strokeStyle = `hsla(${layer.hue}, 80%, 70%, ${finalAlpha})`
+      ctx.strokeStyle = `hsla(${hueShift}, 80%, 70%, ${finalAlpha})`
       ctx.lineWidth = lw
       ctx.lineCap = 'round'
       ctx.stroke()
 
       ctx.beginPath()
       ctx.arc(px, py, dist * 0.97, baseAngle + 0.05, baseAngle + arcLen * 0.6)
-      ctx.strokeStyle = `hsla(${layer.hue + 15}, 60%, 80%, ${finalAlpha * 0.4})`
+      ctx.strokeStyle = `hsla(${hueShift + 15}, 60%, 80%, ${finalAlpha * 0.4})`
       ctx.lineWidth = lw * 1.6
       ctx.stroke()
     }
@@ -345,12 +543,12 @@ function renderPlanetAtmosphere(ctx, px, py, pr, time) {
 
   const vortexCount = 6
   for (let i = 0; i < vortexCount; i++) {
-    const vx = px + Math.cos(time * 0.6 + i * 1.05) * pr * 1.15
-    const vy = py + Math.sin(time * 0.6 + i * 1.05) * pr * 1.15
-    const vr = Math.max(0.02, pr * (0.15 + 0.2 * Math.sin(time * 1.5 + i)))
+    const vx = px + Math.cos(time * 0.6 + i * 1.05) * br * 1.15
+    const vy = py + Math.sin(time * 0.6 + i * 1.05) * br * 1.15
+    const vr = Math.max(0.02, br * (0.15 + 0.2 * Math.sin(time * 1.5 + i)))
     const va = 0.06 + 0.04 * Math.sin(time * 2 + i * 2)
     const vGrad = ctx.createRadialGradient(vx, vy, 0, vx, vy, vr)
-    vGrad.addColorStop(0, `rgba(160, 200, 240, ${va})`)
+    vGrad.addColorStop(0, `rgba(${160 + dangerFactor * 40}, ${200 - dangerFactor * 50}, ${240 - dangerFactor * 40}, ${va})`)
     vGrad.addColorStop(1, 'rgba(120, 170, 220, 0)')
     ctx.beginPath()
     ctx.arc(vx, vy, vr, 0, Math.PI * 2)
@@ -358,9 +556,9 @@ function renderPlanetAtmosphere(ctx, px, py, pr, time) {
     ctx.fill()
   }
 
-  const haloOuter = pr * 1.6
+  const haloOuter = br * 1.6
   const haloGrad = ctx.createRadialGradient(
-    px - pr * 0.35, py - pr * 0.35, pr * 0.85,
+    px - br * 0.35, py - br * 0.35, br * 0.85,
     px, py, haloOuter
   )
   haloGrad.addColorStop(0, 'rgba(200, 225, 255, 0)')
@@ -373,11 +571,38 @@ function renderPlanetAtmosphere(ctx, px, py, pr, time) {
   ctx.fillStyle = haloGrad
   ctx.fill()
 
+  if (gameRules.visualEffects.edgeGlow.enabled) {
+    const eg = gameRules.visualEffects.edgeGlow
+    const glowAlpha = eg.baseIntensity + eg.pulseAmplitude * Math.sin(time * eg.pulseSpeed)
+    const glowR = br * (1.08 + 0.06 * Math.sin(time * 2.5 + 1.5))
+    ctx.beginPath()
+    ctx.arc(px, py, glowR, 0, Math.PI * 2)
+    ctx.strokeStyle = `rgba(${140 + dangerFactor * 100}, ${200 - dangerFactor * 100}, ${255 - dangerFactor * 80}, ${glowAlpha + dangerFactor * 0.1})`
+    ctx.lineWidth = 3 + 2 * Math.sin(time * 2.5)
+    ctx.shadowColor = `rgba(${120 + dangerFactor * 120}, ${180 - dangerFactor * 100}, ${255 - dangerFactor * 80}, ${(glowAlpha + dangerFactor * 0.1) * 0.7})`
+    ctx.shadowBlur = 15 + 10 * Math.sin(time * 2)
+    ctx.stroke()
+    ctx.shadowBlur = 0
+
+    if (dangerFactor > 0.1) {
+      const warnAlpha = dangerFactor * 0.25
+      const warnR = br * (1.2 + dangerFactor * 0.3 + 0.12 * Math.sin(time * 6))
+      const warnGrad = ctx.createRadialGradient(px, py, br * 0.9, px, py, warnR)
+      warnGrad.addColorStop(0, 'rgba(255, 60, 30, 0)')
+      warnGrad.addColorStop(0.6, `rgba(255, 40, 20, ${warnAlpha * 0.4})`)
+      warnGrad.addColorStop(1, 'rgba(255, 20, 0, 0)')
+      ctx.beginPath()
+      ctx.arc(px, py, warnR, 0, Math.PI * 2)
+      ctx.fillStyle = warnGrad
+      ctx.fill()
+    }
+  }
+
   const orbitParticleCount = 50
   for (let i = 0; i < orbitParticleCount; i++) {
     const seed = i * 277.7
     const speed = 0.4 + (i % 5) * 0.25
-    const orbitR = pr * (1.08 + (i % 4) * 0.1 + 0.06 * Math.sin(time * 0.3 + seed))
+    const orbitR = br * (1.08 + (i % 4) * 0.1 + 0.06 * Math.sin(time * 0.3 + seed))
     const angle = time * speed * ((i & 1) ? 1 : -1) + seed * 0.01745
     const ox = px + Math.cos(angle) * orbitR
     const oy = py + Math.sin(angle) * orbitR
@@ -388,8 +613,11 @@ function renderPlanetAtmosphere(ctx, px, py, pr, time) {
 
     ctx.beginPath()
     ctx.arc(ox, oy, oSize, 0, Math.PI * 2)
-    ctx.fillStyle = `rgba(190, 225, 255, ${oAlpha})`
-    ctx.shadowColor = `rgba(180, 220, 255, ${oAlpha * 0.7})`
+    const iceR = 190 + dangerFactor * 50
+    const iceG = 225 - dangerFactor * 60
+    const iceB = 255 - dangerFactor * 40
+    ctx.fillStyle = `rgba(${iceR}, ${iceG}, ${iceB}, ${oAlpha})`
+    ctx.shadowColor = `rgba(${iceR - 10}, ${iceG - 5}, ${iceB - 5}, ${oAlpha * 0.7})`
     ctx.shadowBlur = oSize * 1.5 + 1
     ctx.fill()
     ctx.shadowBlur = 0
@@ -517,8 +745,12 @@ function render3DSphere(ctx, x, y, r, t, cfg) {
   ctx.clip()
 
   if (cfg.image) {
-    const s = r * 2 / Math.min(cfg.imgW, cfg.imgH)
-    ctx.drawImage(cfg.image, x - cfg.imgW * s / 2, y - cfg.imgH * s / 2, cfg.imgW * s, cfg.imgH * s)
+    const sphereTex = getSpherizedTexture(cfg.image)
+    const texSize = 200
+    ctx.drawImage(sphereTex,
+      x - r, y - r,
+      r * 2, r * 2
+    )
   } else {
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
@@ -526,14 +758,15 @@ function render3DSphere(ctx, x, y, r, t, cfg) {
     ctx.fill()
   }
 
+  const imgAlpha = cfg.image ? 0.6 : 1
   const lightGrad = ctx.createRadialGradient(
     x - r * 0.35, y - r * 0.35, r * 0.1,
     x + r * 0.3, y + r * 0.35, r * 1.1
   )
-  lightGrad.addColorStop(0, 'rgba(255, 255, 255, 0.25)')
-  lightGrad.addColorStop(0.3, 'rgba(255, 255, 255, 0.06)')
-  lightGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0.15)')
-  lightGrad.addColorStop(1, 'rgba(0, 0, 0, 0.4)')
+  lightGrad.addColorStop(0, `rgba(255, 255, 255, ${0.25 * imgAlpha})`)
+  lightGrad.addColorStop(0.3, `rgba(255, 255, 255, ${0.06 * imgAlpha})`)
+  lightGrad.addColorStop(0.7, `rgba(0, 0, 0, ${0.15 * imgAlpha})`)
+  lightGrad.addColorStop(1, `rgba(0, 0, 0, ${0.4 * imgAlpha})`)
   ctx.beginPath()
   ctx.arc(x, y, r, 0, Math.PI * 2)
   ctx.fillStyle = lightGrad
@@ -547,7 +780,7 @@ function render3DSphere(ctx, x, y, r, t, cfg) {
   for (let i = 0; i < 3; i++) {
     const bandOffset = (t * 0.4 + i * 2.1) % (Math.PI * 2)
     const bandY = y + Math.sin(bandOffset) * r * 0.5
-    const bandAlpha = 0.03 + 0.02 * Math.sin(t * 2 + i * 3)
+    const bandAlpha = (0.03 + 0.02 * Math.sin(t * 2 + i * 3)) * imgAlpha
     ctx.save()
     ctx.beginPath()
     ctx.ellipse(x, bandY, r * 1.1, r * 0.22, 0, 0, Math.PI * 2)
@@ -565,8 +798,8 @@ function render3DSphere(ctx, x, y, r, t, cfg) {
     x - r * 0.35, y - r * 0.4, 0,
     x - r * 0.35, y - r * 0.4, r * 0.2
   )
-  specGrad.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
-  specGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.15)')
+  specGrad.addColorStop(0, `rgba(255, 255, 255, ${0.55 * imgAlpha})`)
+  specGrad.addColorStop(0.5, `rgba(255, 255, 255, ${0.15 * imgAlpha})`)
   specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)')
   ctx.fillStyle = specGrad
   ctx.fill()
@@ -598,6 +831,42 @@ export function renderImages(game) {
   const cameraY = playerY - H / 2
 
   const now = Date.now() * 0.001
+
+  const ve = gameRules.visualEffects
+  let breathFactor = 1
+  if (ve.breathing.enabled) {
+    const pr = game.player ? game.player.circleRadius : gameRules.player.initialRadius
+    const t = Math.min(1, (pr - gameRules.player.initialRadius) / (gameRules.player.maxRadius - gameRules.player.initialRadius))
+    const speed = ve.breathing.speedMin + (ve.breathing.speedMax - ve.breathing.speedMin) * t
+    breathFactor = 1 + ve.breathing.amplitude * Math.sin(now * Math.PI * 2 * speed)
+  }
+
+  if (game.lastSwallowTime) {
+    const se = ve.swallowEffect
+    const selapsed = Date.now() - game.lastSwallowTime
+    if (selapsed < se.duration) {
+      const seProgress = selapsed / se.duration
+      const elastic = se.elasticScale * Math.sin(seProgress * Math.PI * 3) * (1 - seProgress)
+      breathFactor += elastic
+    }
+  }
+
+  let dangerFactor = 0
+  if (ve.warning.enabled && game.player) {
+    const playerR = game.player.circleRadius
+    for (const e of game.entities) {
+      if (e.label !== 'predator') continue
+      if (!e.circleRadius || e.circleRadius <= playerR) continue
+      const dx = e.position.x - game.player.position.x
+      const dy = e.position.y - game.player.position.y
+      const dist = Math.sqrt(dx * dx + dy * dy)
+      if (dist < ve.warning.range) {
+        const d = Math.max(0, 1 - dist / ve.warning.range)
+        dangerFactor = Math.max(dangerFactor, d * ve.warning.dangerMaxFactor)
+      }
+    }
+  }
+  game._dangerFactor = dangerFactor
 
   renderVenueBackground(game, ctx, W, H, cameraX, cameraY)
 
@@ -648,14 +917,21 @@ export function renderImages(game) {
   game.entities.forEach(e => {
     if (!e.position || !e.circleRadius) return
 
-    const config = getTierConfig(e.CM || 0)
-    const useImg = config && config.useImage
-    const img = useImg ? game.loadedImages[config.imagePath] : null
+    const isPlayer = e.label === 'player'
+    let imagePath
+    if (isPlayer && game.activeSkin) {
+      imagePath = game.activeSkin.imagePath
+    } else {
+      const config = getTierConfig(e.CM || 0)
+      imagePath = config ? config.imagePath : null
+    }
+    const useImg = !!imagePath
+    const img = useImg ? game.loadedImages[imagePath] : null
     const ok = img && img.complete && img.naturalWidth > 0
 
     const x = e.position.x - cameraX
     const y = e.position.y - cameraY
-    const r = e.circleRadius
+    const r = isPlayer ? e.circleRadius * breathFactor : e.circleRadius
 
     if (e.label !== 'player' && game.player) {
       const bw = 3
@@ -680,12 +956,24 @@ export function renderImages(game) {
 
     const t = now
 
+    if (isPlayer && ve.movementStretch.enabled && game.moveDirection) {
+      const ms = ve.movementStretch
+      const dirLen = Math.sqrt(game.moveDirection.x * game.moveDirection.x + game.moveDirection.y * game.moveDirection.y)
+      const speedRatio = Math.min(1, dirLen)
+      const stretch = 1 + speedRatio * ms.maxStretch
+      const angle = Math.atan2(game.moveDirection.y, game.moveDirection.x)
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(angle)
+      ctx.scale(stretch, 1 / stretch)
+      ctx.rotate(-angle)
+      ctx.translate(-x, -y)
+    }
+
     if (ok) {
       render3DSphere(ctx, x, y, r, t, {
         shadow: (e.label !== 'player'),
-        image: img,
-        imgW: config.imageWidth,
-        imgH: config.imageHeight
+        image: img
       })
     } else {
       const color = (e.render && e.render.fillStyle) || '#ffcc00'
@@ -694,10 +982,15 @@ export function renderImages(game) {
         color
       })
     }
+
+    if (isPlayer && ve.movementStretch.enabled && game.moveDirection) {
+      ctx.restore()
+    }
   })
 
   if (game.player) {
-    renderPlanetAtmosphere(ctx, W / 2, H / 2, game.player.circleRadius, now)
+    renderPlanetAtmosphere(ctx, W / 2, H / 2, game.player.circleRadius, now, dangerFactor, breathFactor)
+    renderSwallowEffect(ctx, W / 2, H / 2, game.player.circleRadius * breathFactor, game)
     if (game.player.shield) {
       renderBubbleShield(ctx, W / 2, H / 2, game.player.circleRadius, game)
     }
@@ -784,6 +1077,8 @@ export function renderImages(game) {
       ctx.restore()
     }
   }
+
+  renderWheel(game, ctx)
 
   ctx.restore()
 }

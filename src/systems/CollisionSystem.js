@@ -1,6 +1,7 @@
 import { Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
 import { checkDevour, checkEntityDevour } from './DevourSystem.js'
+import { SoundSystem } from './SoundSystem.js'
 
 export function checkCollisions(game) {
   if (!game.player) return
@@ -21,6 +22,7 @@ export function checkCollisions(game) {
         if (game.player.shield) {
           knockbackEnemy(game, other, dx, dy, distance)
           game.player.shield = false
+          SoundSystem.playKnockback()
         } else if (!game.player.isInvincible && !game.player.evolving) {
           game.gameOver()
         }
@@ -69,6 +71,7 @@ function checkPredatorCollision(game, predator) {
         const dist = Math.sqrt(dx * dx + dy * dy) || 1
         knockbackEnemy(game, predator, dx, dy, dist)
         game.player.shield = false
+        SoundSystem.playKnockback()
       } else if (!game.player.isInvincible && !game.player.evolving) {
         game.gameOver()
       }

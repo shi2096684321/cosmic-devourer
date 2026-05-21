@@ -1,8 +1,14 @@
 import gameRules from '../../game_rules.js'
+import { saveCollection, loadCollection } from '../systems/SaveSystem.js'
 
 export function initCollection(game) {
-  game.unlockedTiers = new Set()
-  game.unlockedTiers.add('星尘')
+  const saved = loadCollection()
+  if (saved && saved.size > 0) {
+    game.unlockedTiers = saved
+  } else {
+    game.unlockedTiers = new Set()
+    game.unlockedTiers.add('星尘')
+  }
   game.collectionOpen = false
   renderCollection(game)
 }
@@ -20,6 +26,8 @@ export function toggleCollection(game) {
 
 export function tickCollection(game) {
   if (!game.player) return
+
+  const before = game.unlockedTiers.size
 
   const tiers = gameRules.evolution
   for (const tier of tiers) {
@@ -58,7 +66,10 @@ export function tickCollection(game) {
     }
   }
 
-  game.collectionDirty = true
+  if (game.unlockedTiers.size > before) {
+    saveCollection(game.unlockedTiers)
+    game.collectionDirty = true
+  }
 }
 
 export function renderCollectionIfDirty(game) {
@@ -76,43 +87,87 @@ function venueNameForCm(cm) {
   return ''
 }
 
-function renderCard(tier, unlocked, venueName, isHidden, lockedRiddle) {
+function buildCard(game, tier, unlocked, venueName, isHidden, lockedRiddle) {
+  const isActive = game.activeSkin && game.activeSkin.name === tier.name
   const cardClass = unlocked
-    ? 'col-card unlocked' + (isHidden ? ' hidden-unlocked' : '')
+    ? 'col-card unlocked' + (isHidden ? ' hidden-unlocked' : '') + (isActive ? ' active-skin' : '')
     : 'col-card locked' + (isHidden ? ' hidden-locked' : '')
-  const nameClass = unlocked ? '' : 'locked-text'
-  const detailClass = unlocked ? '' : 'locked-detail'
-  const imgSrc = unlocked ? tier.imagePath : ''
+  const card = document.createElement('div')
+  card.className = cardClass
 
-  const displayName = unlocked ? tier.name
-    : (isHidden ? '✦' : '???')
-  const venueDisplay = unlocked ? venueName
-    : (isHidden ? '隐藏星域' : '未解锁')
+  if (unlocked) {
+    card.style.cursor = 'pointer'
+    card.title = isActive ? '点击取消皮肤，恢复默认外观' : '点击使用此皮肤'
+    card.addEventListener('click', (e) => {
+      e.stopPropagation()
+      if (isActive) {
+        game.clearSkin()
+      } else {
+        game.setSkin(tier)
+      }
+      renderCollection(game)
+    })
+  }
 
-  let descHtml = ''
+  const imgWrap = document.createElement('div')
+  imgWrap.className = 'col-img-wrap'
+
+  const placeholder = document.createElement('div')
+  placeholder.className = 'col-placeholder'
+  placeholder.textContent = isHidden ? '✦' : '?'
+  placeholder.style.display = unlocked ? 'none' : 'flex'
+  imgWrap.appendChild(placeholder)
+
+  if (unlocked) {
+    const img = document.createElement('img')
+    img.alt = tier.name
+    img.src = tier.imagePath
+    img.onerror = () => { img.style.display = 'none'; placeholder.style.display = 'flex' }
+    img.onload = () => { img.style.display = ''; placeholder.style.display = 'none' }
+    imgWrap.insertBefore(img, placeholder)
+  }
+
+  if (isActive) {
+    const badge = document.createElement('div')
+    badge.className = 'col-skin-badge'
+    badge.textContent = '使用中'
+    imgWrap.appendChild(badge)
+  }
+
+  card.appendChild(imgWrap)
+
+  const nameEl = document.createElement('div')
+  nameEl.className = 'col-name ' + (unlocked ? '' : 'locked-text')
+  nameEl.textContent = unlocked ? tier.name : (isHidden ? '✦' : '???')
+  card.appendChild(nameEl)
+
   if (unlocked && tier.desc) {
-    descHtml = `<div class="col-desc">${tier.desc}</div>`
+    const desc = document.createElement('div')
+    desc.className = 'col-desc'
+    desc.textContent = tier.desc
+    card.appendChild(desc)
   }
 
-  let riddleHtml = ''
   if (!unlocked && isHidden && lockedRiddle) {
-    riddleHtml = `<div class="col-riddle">"${lockedRiddle}"</div>`
+    const riddle = document.createElement('div')
+    riddle.className = 'col-riddle'
+    riddle.textContent = '"' + lockedRiddle + '"'
+    card.appendChild(riddle)
   }
 
-  const cmDisplay = unlocked ? `CM ${tier.cmRequired || ''}`
-    : ''
+  const venue = document.createElement('div')
+  venue.className = 'col-venue ' + (unlocked ? '' : 'locked-detail')
+  venue.textContent = unlocked ? venueName : (isHidden ? '隐藏星域' : '未解锁')
+  card.appendChild(venue)
 
-  return `<div class="${cardClass}">
-    <div class="col-img-wrap">
-      ${unlocked ? `<img src="${imgSrc}" alt="${tier.name}" onerror="this.style.display='none';this.nextSibling.style.display='flex'" />` : ''}
-      <div class="col-placeholder" style="display:${unlocked ? 'none' : 'flex'}">${isHidden ? '✦' : '?'}</div>
-    </div>
-    <div class="col-name ${nameClass}">${displayName}</div>
-    ${descHtml}
-    ${riddleHtml}
-    <div class="col-venue ${detailClass}">${venueDisplay}</div>
-    ${cmDisplay ? `<div class="col-cm ${detailClass}">${cmDisplay}</div>` : ''}
-  </div>`
+  if (unlocked) {
+    const cmEl = document.createElement('div')
+    cmEl.className = 'col-cm'
+    cmEl.textContent = 'CM ' + (tier.cmRequired || '')
+    card.appendChild(cmEl)
+  }
+
+  return card
 }
 
 export function renderCollection(game) {
@@ -129,29 +184,29 @@ export function renderCollection(game) {
 
   document.getElementById('collectionCount').textContent = `${visibleUnlocked + hiddenUnlocked}/${totalVisible + totalHidden}`
 
+  container.innerHTML = ''
+
   let venueIndex = 0
-  let html = ''
   for (let i = 0; i < tiers.length; i++) {
     const tier = tiers[i]
     const unlocked = game.unlockedTiers.has(tier.name)
-
     while (venueIndex < venueList.length && venueList[venueIndex].minCm <= tier.cmRequired) {
       venueIndex++
     }
     const vn = venueIndex > 0 ? venueList[venueIndex - 1].name : ''
-
-    html += renderCard(tier, unlocked, vn, false, '')
+    container.appendChild(buildCard(game, tier, unlocked, vn, false, ''))
   }
 
   if (hiddenTiers.length > 0) {
-    html += '<div class="col-divider"><span>✦ 隐藏星域 ✦</span></div>'
+    const divider = document.createElement('div')
+    divider.className = 'col-divider'
+    divider.innerHTML = '<span>✦ 隐藏星域 ✦</span>'
+    container.appendChild(divider)
 
     for (const ht of hiddenTiers) {
       const unlocked = game.unlockedTiers.has(ht.name)
       const vn = ht.cmRequired != null ? venueNameForCm(ht.cmRequired) : '未知星域'
-      html += renderCard(ht, unlocked, vn, true, ht.lockedRiddle || '')
+      container.appendChild(buildCard(game, ht, unlocked, vn, true, ht.lockedRiddle || ''))
     }
   }
-
-  container.innerHTML = html
 }

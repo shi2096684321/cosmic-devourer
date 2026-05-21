@@ -90,3 +90,19 @@ export function showVenueTransition(game) {
     el.classList.remove('show')
   }, 4000)
 }
+
+export function updateSkinEntry(game) {
+  const btn = document.getElementById('skinEntry')
+  const thumb = document.getElementById('skinThumb')
+  if (!btn || !thumb) return
+
+  const skin = game.activeSkin
+  if (skin && skin.imagePath) {
+    btn.classList.add('has-skin')
+    thumb.src = skin.imagePath
+  } else {
+    btn.classList.remove('has-skin')
+    thumb.removeAttribute('src')
+  }
+  btn.style.display = 'block'
+}

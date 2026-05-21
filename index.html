@@ -306,6 +306,53 @@
             box-shadow: 0 0 12px rgba(255, 215, 0, 0.3);
         }
 
+        #skinEntry {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0;
+            width: 44px;
+            height: 44px;
+            background: rgba(15, 15, 30, 0.8);
+            border: 2px solid rgba(160, 210, 255, 0.3);
+            border-radius: 50%;
+            cursor: pointer;
+            pointer-events: auto;
+            z-index: 3;
+            transition: all 0.25s ease;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #skinEntry:hover {
+            border-color: #ffd700;
+            box-shadow: 0 0 14px rgba(255, 215, 0, 0.3);
+            background: rgba(30, 25, 50, 0.9);
+        }
+        #skinEntry #skinThumb {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            object-fit: cover;
+            display: none;
+        }
+        #skinEntry #skinLabel {
+            font-size: 9px;
+            color: rgba(200, 215, 255, 0.5);
+            letter-spacing: 1px;
+        }
+        #skinEntry.has-skin {
+            border-color: rgba(255, 215, 0, 0.6);
+        }
+        #skinEntry.has-skin #skinThumb {
+            display: block;
+        }
+        #skinEntry.has-skin #skinLabel {
+            display: none;
+        }
+
         #collectionPanel {
             position: absolute;
             top: 0;
@@ -385,12 +432,32 @@
             transform: translateY(-2px);
             box-shadow: 0 4px 16px rgba(100, 180, 255, 0.2);
         }
+        .col-card.active-skin {
+            border: 2px solid #ffd700;
+            box-shadow: 0 0 18px rgba(255, 215, 0, 0.35);
+            background: rgba(50, 50, 20, 0.8);
+        }
+        .col-skin-badge {
+            position: absolute;
+            bottom: -2px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ffd700;
+            color: #1a1a2e;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 8px;
+            white-space: nowrap;
+            pointer-events: none;
+        }
         .col-card.locked {
             background: rgba(15, 15, 30, 0.5);
             border: 1px dashed rgba(80, 80, 80, 0.3);
         }
 
         .col-img-wrap {
+            position: relative;
             width: 80px;
             height: 80px;
             margin: 0 auto 10px;
@@ -557,6 +624,7 @@
                 <span id="venueSubtitle"></span>
             </div>
             <button id="collectionBtn" style="display:none">★ 星图图鉴</button>
+            <button id="skinEntry" style="display:none"><img id="skinThumb" alt="皮肤" /><span id="skinLabel">外观</span></button>
             <div id="collectionPanel">
                 <div id="collectionHeader">
                     <h2>★ 星图图鉴</h2>
@@ -570,6 +638,7 @@
             <h1>寰宇吞噬体</h1>
             <p>通过吞噬比你弱小的生物来成长</p>
             <button id="startBtn">开始游戏</button>
+            <button id="continueBtn" style="display:none">继续游戏</button>
         </div>
         <div id="gameOverScreen" style="display: none;">
             <h2>游戏结束</h2>

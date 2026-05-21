@@ -10,6 +10,41 @@ const gameRules = {
     invincibilityDuration: 5000, // 初始无敌时间（毫秒）
     evolutionDuration: 5000,      // 进化动画持续时间（毫秒）
   },
+
+  // 动态视觉效果
+  visualEffects: {
+    // 呼吸脉动
+    breathing: {
+      enabled: true,
+      amplitude: 0.015,     // 半径缩放幅度
+      speedMin: 3.0,        // 最小时脉动频率 (Hz) — 小体积快节奏
+      speedMax: 1.2,        // 最大时脉动频率 (Hz) — 大体积慢沉
+    },
+    // 吞噬反馈
+    swallowEffect: {
+      duration: 350,        // 弹性缩放持续时间 (ms)
+      elasticScale: 0.12,   // 最大弹性缩放比例
+      ringDuration: 400,    // 脉冲光环持续时间 (ms)
+    },
+    // 边缘辉光
+    edgeGlow: {
+      enabled: true,
+      baseIntensity: 0.06,
+      pulseAmplitude: 0.03,
+      pulseSpeed: 1.8,
+    },
+    // 危险预警
+    warning: {
+      enabled: true,
+      range: 500,           // 检测范围
+      dangerMaxFactor: 0.7, // 最大红色强度
+    },
+    // 移动拉伸
+    movementStretch: {
+      enabled: true,
+      maxStretch: 0.04,     // 最大拉伸比例
+    },
+  },
   
   // 实体外观配置
   appearance: {
@@ -303,6 +338,19 @@ const gameRules = {
     baseMoveMultiplier: 0.1,
     moveMultiplier: 2,
     maxEntitySpeed: 1,
+    mouseFollowDeadzone: 15,   // 鼠标跟随死区（屏幕像素，鼠标在此范围内不移动）
+  },
+
+  // 右键轮盘控制
+  wheelControl: {
+    radius: 100,              // 轮盘外圈半径
+    handleRadius: 16,         // 方向手柄半径
+    deadzoneRatio: 0.15,      // 死区比例（相对半径，手柄在此范围内不走）
+    ringWidth: 3,             // 外圈线宽
+    ringAlpha: 0.35,          // 外圈透明度
+    fillAlpha: 0.08,          // 轮盘填充透明度
+    handleAlpha: 0.7,         // 手柄透明度
+    arrowAlpha: 0.5,          // 方向线透明度
   },
   
   // 其他规则
@@ -310,6 +358,14 @@ const gameRules = {
     entityShrinkFactor: 0.7,   // 实体缩小因子
     cmShrinkFactor: 0.49,      // CM 缩小因子
     eatSpeedUpdateInterval: 1000, // 吃球速度更新间隔（毫秒）
+  },
+
+  // 音效系统 — 程序化合成（Web Audio API），无需外部文件即可运行
+  // 如需替换高音质音频文件（OGG/MP3），将其放入 src/assets/audio/ 目录，
+  // 然后在 SoundSystem.js 中按 / PROD_AUDIO_FILE 标记替换 buffer 播放
+  sound: {
+    enabled: true,              // 音效总开关
+    masterVolume: 0.5,          // 主音量 0~1
   }
 };
 

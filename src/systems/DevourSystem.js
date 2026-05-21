@@ -2,6 +2,7 @@ import { World, Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
 import { cmToRadius, calculateLevel } from './LevelSystem.js'
 import { spawnSmallEntity } from '../entities/EntitySpawner.js'
+import { SoundSystem } from './SoundSystem.js'
 
 function removeEntity(world, entities, prey) {
   try {
@@ -26,12 +27,16 @@ export function checkDevour(game, eater, prey) {
   eater.circleRadius = newRadius
 
   if (eater.label === 'player') {
+    game.lastSwallowTime = Date.now()
+    SoundSystem.playEat()
+
     const newLevel = calculateLevel(eater.CM)
     if (newLevel > eater.lastLevel) {
       eater.lastLevel = newLevel
       eater.evolutionStartTime = Date.now()
       eater.evolving = true
       eater.controlsDisabled = true
+      SoundSystem.playLevelUp()
     }
   }
 

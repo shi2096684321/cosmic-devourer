@@ -1,6 +1,7 @@
 import { Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
 import { updateManaBar } from '../ui/HUD.js'
+import { SoundSystem } from './SoundSystem.js'
 
 export function useSkill(game, skill) {
   if (!game.player) return
@@ -13,6 +14,7 @@ export function useSkill(game, skill) {
         game.player.shield = true
         game.player.shieldStartTime = Date.now()
         updateManaBar(game)
+        SoundSystem.playShield()
         setTimeout(() => {
           if (game.player) game.player.shield = false
         }, gameRules.skills.shield.duration)

@@ -161,3 +161,7 @@ AISystem 和 EntitySpawner 从 `game.aiDetectionRange`/`aiChaseProbability`/`aiM
 npm run dev    # 开发
 npx vite build # 生产构建
 ```
+
+## 代码提交规则
+
+- 只有开发者提出来才需要提交
