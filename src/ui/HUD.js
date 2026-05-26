@@ -83,6 +83,12 @@ export function showVenueTransition(game) {
   const el = document.getElementById('venueDisplay')
   document.getElementById('venueName').textContent = venue.name
   document.getElementById('venueSubtitle').textContent = venue.subtitle
+  const img = document.getElementById('venueImage')
+  if (venue.sceneImage) {
+    img.src = venue.sceneImage
+  } else {
+    img.removeAttribute('src')
+  }
   el.classList.remove('show')
   void el.offsetWidth
   el.classList.add('show')

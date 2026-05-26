@@ -25,9 +25,13 @@ export function useSkill(game, skill) {
 
 export function tickBoost(game) {
   if (!game.player) return
-  if (game.speedBoostCooldown > 0) return
-
   const qDown = game.keys['q'] || game.keys['Q']
+
+  if (game.speedBoostCooldown > 0) {
+    game.speedBoostActive = false
+    return
+  }
+
   if (qDown && game.mana >= gameRules.skills.speedBoost.manaPerFrame) {
     game.speedBoostActive = true
     game.mana -= gameRules.skills.speedBoost.manaPerFrame

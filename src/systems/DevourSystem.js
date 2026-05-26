@@ -15,6 +15,16 @@ function removeEntity(world, entities, prey) {
 }
 
 export function checkDevour(game, eater, prey) {
+  if (game._boss && eater.label === 'player') {
+    const factor = gameRules.bosses.eatToBulletFactor || 0.15
+    const bullets = Math.max(1, Math.round((prey.CM || 1) * factor))
+    game._bulletAmmo = (game._bulletAmmo || 0) + bullets
+    game.eatCount++
+    SoundSystem.playEat()
+    removeEntity(game.engine.world, game.entities, prey)
+    return
+  }
+
   eater.CM += prey.CM * gameRules.devour.cmGainFactor
 
   const maxRadius = gameRules.player.maxRadius

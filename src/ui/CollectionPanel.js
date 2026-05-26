@@ -87,6 +87,18 @@ function venueNameForCm(cm) {
   return ''
 }
 
+function conditionDesc(condition) {
+  if (!condition) return ''
+  switch (condition.type) {
+    case 'eat': return `吞噬${condition.value}个天体`
+    case 'dashUses': return `使用冲刺${condition.value}次`
+    case 'doubleEat': return `同时吞噬${condition.value}对天体`
+    case 'noDeathReachVenue': return `从未死亡到达第${condition.value}个星域`
+    case 'venueReach': return `到达第${condition.value}个星域`
+    default: return ''
+  }
+}
+
 function buildCard(game, tier, unlocked, venueName, isHidden, lockedRiddle) {
   const isActive = game.activeSkin && game.activeSkin.name === tier.name
   const cardClass = unlocked
@@ -146,6 +158,13 @@ function buildCard(game, tier, unlocked, venueName, isHidden, lockedRiddle) {
     desc.className = 'col-desc'
     desc.textContent = tier.desc
     card.appendChild(desc)
+  }
+
+  if (unlocked && isHidden && tier.condition) {
+    const condEl = document.createElement('div')
+    condEl.className = 'col-condition'
+    condEl.textContent = conditionDesc(tier.condition)
+    card.appendChild(condEl)
   }
 
   if (!unlocked && isHidden && lockedRiddle) {

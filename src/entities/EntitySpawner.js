@@ -6,7 +6,7 @@ export function getSpawnPosition(player) {
   const worldW = gameRules.world.width
   const worldH = gameRules.world.height
   const angle = Math.random() * Math.PI * 2
-  const distance = gameRules.entities.minSpawnDistance + Math.random() * 500
+  const distance = gameRules.entities.minSpawnDistance + Math.random() * (worldW * 0.7)
   const cx = player ? player.position.x : worldW / 2
   const cy = player ? player.position.y : worldH / 2
   const x = cx + Math.cos(angle) * distance
@@ -17,11 +17,14 @@ export function getSpawnPosition(player) {
   }
 }
 
-export function getSpawnSize(player, venue) {
+export function getSpawnSize(player, venue, level) {
+  level = level || 1
   const playerRadius = player ? player.circleRadius : gameRules.player.initialRadius
   const minSize = gameRules.entities.minSize
   const maxSize = gameRules.entities.maxSize
-  const edibleRatio = gameRules.entities.edibleRatio || 0.85
+  const baseEdibleRatio = gameRules.entities.edibleRatio || 0.45
+  const levelBias = Math.min(gameRules.entities.maxBigBias || 0.6, (level - 1) * (gameRules.entities.levelBigBias || 0.04))
+  const edibleRatio = baseEdibleRatio - levelBias
 
   let capMaxSize = maxSize
   if (venue) {
@@ -31,9 +34,9 @@ export function getSpawnSize(player, venue) {
   }
 
   if (Math.random() < edibleRatio) {
-    return Math.max(minSize, playerRadius * (0.15 + Math.random() * 0.35))
+    return Math.max(minSize, playerRadius * (0.1 + Math.random() * 0.3))
   } else {
-    return Math.max(minSize, Math.min(capMaxSize, playerRadius * (0.5 + Math.random() * 0.4)))
+    return Math.max(minSize, Math.min(capMaxSize, playerRadius * (0.7 + Math.random() * 0.6)))
   }
 }
 
@@ -53,7 +56,12 @@ function getPredatorCM(player) {
 
   const cmMin = getTotalCmForLevel(targetLevel)
   const cmMax = cmMin + gameRules.levels.initialCmPerLevel + (targetLevel - 1) * gameRules.levels.cmPerLevelGrowth - 1
-  return cmMin + Math.floor(Math.random() * Math.max(1, cmMax - cmMin + 1))
+  const cm = cmMin + Math.floor(Math.random() * Math.max(1, cmMax - cmMin + 1))
+
+  const minR = gameRules.entities.minPredatorSize || 10
+  const maxR = gameRules.entities.maxPredatorSize || 60
+  const r = Math.max(minR, Math.min(maxR, cmToRadius(cm)))
+  return Math.round(r * gameRules.devour.radiusToCmFactor)
 }
 
 function setRandomVelocity(entity, maxSpeed) {
@@ -99,7 +107,7 @@ export function spawnEntities(engine, entities, player, venue) {
   const predatorCnt = venue ? venue.predatorCount : gameRules.entities.initialPredatorCount
 
   for (let i = 0; i < count; i++) {
-    const size = getSpawnSize(player, venue)
+    const size = getSpawnSize(player, venue, 1)
     const CM = size * gameRules.devour.radiusToCmFactor
     const actualRadius = cmToRadius(CM)
     const pos = getSpawnPosition(player)
@@ -180,6 +188,13 @@ export function spawnSmallEntity(engine, entities, player, venue) {
 export function checkAndSpawnEntities(game) {
   if (!game.player) return
 
+  const maxEntities = gameRules.entities.maxEntityCount || 200
+  const currentEntityCount = game.entities.filter(e => e.label === 'entity' || e.label === 'predator').length
+  if (currentEntityCount >= maxEntities) {
+    game.lastSpawnTime = Date.now()
+    return
+  }
+
   const currentTime = Date.now()
   if (currentTime - game.lastSpawnTime < game.spawnInterval) return
   game.lastSpawnTime = currentTime
@@ -193,7 +208,9 @@ export function checkAndSpawnEntities(game) {
   const venue = venueList[Math.min(game.currentVenueIndex || 0, venueList.length - 1)]
 
   for (let i = 0; i < spawnCount; i++) {
-    const size = getSpawnSize(game.player, venue)
+    if (game.entities.filter(e => e.label === 'entity' || e.label === 'predator').length >= maxEntities) break
+
+    const size = getSpawnSize(game.player, venue, game.currentLevel || 1)
     const CM = size * gameRules.devour.radiusToCmFactor
     const actualRadius = cmToRadius(CM)
 
@@ -207,5 +224,69 @@ export function checkAndSpawnEntities(game) {
     setRandomVelocity(entity, game.aiMaxSpeed)
     game.entities.push(entity)
     World.add(game.engine.world, entity)
+  }
+}
+
+export function spawnBoss(game, engine, entities, player) {
+  const bossCfg = gameRules.bosses
+  const venueIdx = game.currentVenueIndex || 0
+  const venueList = gameRules.venues.list
+  const curVenue = venueList[Math.min(venueIdx, venueList.length - 1)]
+  const venueMultiplier = [1.0, 2.0, 3.5, 5.0][venueIdx] || 1.0
+  const bossHp = player.CM * bossCfg.hpFactor * venueMultiplier
+  const bossR = player.circleRadius * bossCfg.sizeFactor * (1 + venueIdx * 0.25)
+
+  const worldW = gameRules.world.width
+  const worldH = gameRules.world.height
+  const angle = Math.random() * Math.PI * 2
+  const dist = 600 + Math.random() * 400
+  const bx = Math.max(bossR, Math.min(worldW - bossR, player.position.x + Math.cos(angle) * dist))
+  const by = Math.max(bossR, Math.min(worldH - bossR, player.position.y + Math.sin(angle) * dist))
+
+  const boss = Matter.Bodies.circle(bx, by, bossR, {
+    label: 'boss',
+    CM: bossHp,
+    circleRadius: bossR,
+    hp: bossHp,
+    maxHp: bossHp,
+    bossTier: venueIdx + 1,
+    bossImage: (curVenue && curVenue.bossImage) || null,
+    bossName: (curVenue && curVenue.bossName) || 'Boss',
+    damageFlash: 0,
+    isInvincible: false,
+    render: {
+      fillStyle: '#ff0',
+      strokeStyle: '#ff4500',
+      lineWidth: 4
+    },
+    collisionFilter: { category: 0x0004, mask: 0x0001 | 0x0004 }
+  })
+
+  entities.push(boss)
+  World.add(engine.world, boss)
+  return boss
+}
+
+export function updateBossAI(entity, game) {
+  if (!entity || entity.label !== 'boss') return
+
+  const px = game.player.position.x
+  const py = game.player.position.y
+  const dx = px - entity.position.x
+  const dy = py - entity.position.y
+  const dist = Math.sqrt(dx * dx + dy * dy)
+
+  const speed = gameRules.bosses.speed * (1 + (game.currentVenueIndex || 0) * 0.2)
+  if (dist > 30) {
+    Body.setVelocity(entity, {
+      x: (dx / dist) * speed,
+      y: (dy / dist) * speed
+    })
+  }
+
+  if (entity.isInvincible) {
+    entity.damageFlash = Math.max(0, entity.damageFlash - 16)
+    entity.render.fillStyle = entity.damageFlash > 0 ? '#fff' : '#ff4444'
+    entity.render.lineWidth = entity.damageFlash > 0 ? 6 : 4
   }
 }
