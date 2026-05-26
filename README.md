@@ -1,73 +1,93 @@
-# ai-game
+# 🌌 星空吃吃吃：吞噬进化 (Cosmic Devourer)
 
-#### 介绍
+太空题材"大鱼吃小鱼"吞噬进化游戏。基于 **Vite + Matter.js + Canvas** 构建，纯前端，无需后端服务。
 
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 <https://gitee.com/enterprises>}
+## 快速开始
 
-#### 软件架构
+```bash
+npm install
+npm run dev      # 开发模式
+npx vite build   # 生产构建
+```
 
-软件架构说明
+## 游戏简介
 
-#### 安装教程
+你诞生于太阳系边缘的一团星云中，只有微尘般大小。通过吞噬比你小的天体不断成长，从一个不起眼的星尘，进化为吞噬星系的宇宙霸主。
 
-1. xxxx
-2. xxxx
-3. xxxx
+- **吞噬成长**：吃掉比你小的星球，获取 CM（宇宙质量）成长，体积越来越大
+- **进化体系**：24 个进化阶段，从星尘到涡状核心星，每个阶段有独立外观
+- **场地转换**：CM 达到阈值自动进入下一星系（太阳系→半人马座→仙女座→涡状星系）
+- **图鉴收集**：24 张常规星球卡 + 5 张隐藏星卡，满足特殊条件解锁
+- **皮肤系统**：解锁的图鉴卡片可作为皮肤切换使用
 
-#### 使用说明
+## 操作方式
 
-1. xxxx
-2. xxxx
-3. xxxx
+| 操作 | 键位 |
+|------|------|
+| 移动 | WASD / 方向键 / 鼠标左键点击 |
+| 方向控制 | 鼠标右键按住拖拽轮盘（支持触屏） |
+| 加速 | Q 键按住（消耗蓝量） |
+| 护盾 | W 键（消耗蓝量，免疫一次死亡 + 弹开敌人） |
+| 吸引 | E 键按住（消耗蓝量，将附近小星球拉向自己） |
+| 射击 | 空格键（场地 Boss 战时，拾取弹药后可用） |
+| 图鉴 | 点击右下角图鉴按钮 |
 
-#### 参与贡献
+## 核心机制
 
-1. Fork 本仓库
-2. 新建 Feat\_xxx 分支
-3. 提交代码
-4. 新建 Pull Request
+### CM 与半径
 
-#### 特技
+- CM（宇宙质量）是核心成长数值，吞噬获得猎物 CM × 0.3
+- 半径通过 `cmToRadius()` 三段平滑映射计算
+- 移动速度随体积指数衰减，前期几乎不掉速，后期骤降
 
-1. 使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2. Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3. 你可以 <https://gitee.com/explore> 这个地址来了解 Gitee 上的优秀开源项目
-4. [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5. Gitee 官方提供的使用手册 <https://gitee.com/help>
-6. Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 <https://gitee.com/gitee-stars/>
+### AI 行为
 
-<br />
+- **机器人**：小球（≤5）主动游向玩家；大球（>5）追逐猎物 / 逃离威胁 / 随机漫游
+- **场地 Boss**：跨场地时出现，始终追逐玩家，有独立血条和弹幕攻击
 
-#### 项目结构说明
+### 难度递进
+
+5 个维度随玩家等级线性递增：生成间隔缩短、AI 视野扩大、追逐概率提高、速度加快。
+
+### 技能系统
+
+- **Q 加速**：2.5 倍速度，耗蓝 0.7/帧，过热冷却 90 帧
+- **W 护盾**：持续 3 秒，免疫一次死亡 + 弹开敌人，耗蓝 30
+- **E 吸引**：范围 400px 持续拉回小星球，耗蓝 1.2/帧，过热冷却 120 帧
+
+## 项目结构
+
+```
 src/
-├── core/ # 🧠 核心层
-│ ├── ConfigValidator.js # 配置校验
-│ ├── Engine.js # 物理引擎工厂
-│ ├── ResourceLoader.js # 图片预加载
-│ └── SetupCanvas.js # Canvas 初始化
-│
-├── entities/ # 🎮 实体层
-│ ├── Player.js # 玩家创建+移动+键盘处理
-│ └── EntitySpawner.js # 球体生成+刷新
-│
-├── systems/ # ⚙️ 系统层（业务逻辑）
-│ ├── AISystem.js # AI 行为（逃跑/追逐/猎杀）
-│ ├── CollisionSystem.js # 碰撞检测+吞噬判定
-│ ├── DevourSystem.js # 吞噬执行+成长计算
-│ ├── SkillSystem.js # 技能系统（冲刺/护盾/吸引）
-│ ├── ViewSystem.js # 视角缩放+实体缩小
-│ └── LevelSystem.js # 等级/进化/外观配置
-│
-├── rendering/ # 🎨 渲染层
-│ └── ImageRenderer.js # 圆形裁剪图片+移动箭头
-│
-├── input/ # ⌨️ 输入层
-│ └── InputManager.js # 事件监听+技能绑定
-│
-├── ui/ # 📱 UI 层
-│ └── HUD.js # 状态面板+GameOver
-│
-├── main.js # 🏗️ 编排器（112行）
-└── style.css # 样式
+├── core/               # 核心工具
+│   ├── ConfigValidator.js
+│   ├── ResourceLoader.js
+│   └── SetupCanvas.js
+├── entities/           # 实体逻辑
+│   ├── Player.js       # 玩家创建+移动
+│   └── EntitySpawner.js # 机器人/Boss 生成
+├── systems/            # 业务系统
+│   ├── AISystem.js     # AI 行为（空间哈希寻路）
+│   ├── CollisionSystem.js # 碰撞检测+吞噬
+│   ├── DevourSystem.js # 吞噬执行+成长
+│   ├── SkillSystem.js  # 技能（加速/护盾/吸引）
+│   ├── LevelSystem.js  # 等级/进化配置
+│   └── SaveSystem.js   # 存档/图鉴/皮肤
+├── rendering/
+│   └── ImageRenderer.js # 3D 球体渲染+粒子特效
+├── input/
+│   └── InputManager.js # 键盘/鼠标/触屏输入
+├── ui/
+│   ├── HUD.js          # 状态面板
+│   └── CollectionPanel.js # 图鉴面板
+└── main.js             # 主循环编排器
+```
+
+## 技术特性
+
+- **自定义渲染**：不使用 Matter.js Render，全部 Canvas 手绘（3D 球体光影、星云背景、粒子特效）
+- **空间哈希**：AI 寻路和碰撞检测均使用空间哈希优化，O(N) 而非 O(N²)
+- **对象池**：Matter.js Body 复用，上限 300 个，减少 GC 压力
+- **程序化音效**：Web Audio API 合成 10 种音效，无需外部音频文件
+- **存档系统**：3 个独立 localStorage key：游戏进度 / 图鉴 / 皮肤
+- **有界地图**：8000×8000 世界，相机跟随玩家，实体边界反弹

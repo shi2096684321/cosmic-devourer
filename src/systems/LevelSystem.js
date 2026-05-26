@@ -28,6 +28,17 @@ export function getTierName(cm) {
   return tierName
 }
 
+export function getTierForCm(cm) {
+  let tier = gameRules.evolution[0]
+  for (let i = gameRules.evolution.length - 1; i >= 0; i--) {
+    if (cm >= gameRules.evolution[i].cmRequired) {
+      tier = gameRules.evolution[i]
+      break
+    }
+  }
+  return tier
+}
+
 export function cmToRadius(cm) {
   const initialRadius = gameRules.player.initialRadius
   const maxRadius = gameRules.player.maxRadius

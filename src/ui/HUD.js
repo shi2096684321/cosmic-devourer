@@ -20,7 +20,7 @@ export function updatePlayerInfo(game) {
   const tierName = getTierName(game.player.CM)
   document.getElementById('level').textContent = `等级: ${level} (${tierName})`
 
-  const entityCount = game.entities.filter(e => e.label === 'entity' || e.label === 'predator').length
+  const entityCount = game.entities.filter(e => e.label === 'robot').length
 
   document.getElementById('eatSpeed').textContent = `吃球速度: ${game.eatSpeed.toFixed(1)}/秒`
   document.getElementById('spawnInterval').textContent = `生成间隔: ${Math.round(game.spawnInterval)}ms / 难度 Lv.${level}`
@@ -83,6 +83,12 @@ export function showVenueTransition(game) {
   const el = document.getElementById('venueDisplay')
   document.getElementById('venueName').textContent = venue.name
   document.getElementById('venueSubtitle').textContent = venue.subtitle
+  const img = document.getElementById('venueImage')
+  if (venue.sceneImage) {
+    img.src = venue.sceneImage
+  } else {
+    img.removeAttribute('src')
+  }
   el.classList.remove('show')
   void el.offsetWidth
   el.classList.add('show')

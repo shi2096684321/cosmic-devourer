@@ -233,21 +233,10 @@ function renderEvoEffects(game, ctx, px, py, pr) {
 }
 
 function renderSpeedBoostEffect(ctx, px, py, pr, t, game) {
-  const boostRatio = 1
-  const auraR = pr * (1.4 + 0.12 * Math.sin(t * 12))
-  const auraAlpha = 0.15 + 0.06 * Math.sin(t * 10)
-  const auraGrad = ctx.createRadialGradient(px, py, pr * 0.8, px, py, auraR)
-  auraGrad.addColorStop(0, `rgba(255, 180, 30, ${auraAlpha * 0.6})`)
-  auraGrad.addColorStop(0.5, `rgba(255, 120, 10, ${auraAlpha * 0.35})`)
-  auraGrad.addColorStop(1, 'rgba(255, 60, 0, 0)')
-  ctx.beginPath()
-  ctx.arc(px, py, auraR, 0, Math.PI * 2)
-  ctx.fillStyle = auraGrad
-  ctx.fill()
-
   if (!renderImages._speedTrails) renderImages._speedTrails = []
   const trails = renderImages._speedTrails
-  const tailCount = 14
+  const tailCount = 12
+  const maxTrailDist = pr * 3
 
   while (trails.length < tailCount) {
     trails.push({ x: px, y: py, life: 0 })
@@ -262,30 +251,38 @@ function renderSpeedBoostEffect(ctx, px, py, pr, t, game) {
   trails[0] = { x: px, y: py, life: 1 }
 
   for (let i = 1; i < trails.length; i++) {
-    const tr = trails[i]
-    const trAlpha = tr.life * 0.45 * boostRatio
-    if (trAlpha < 0.01) continue
-    const trSize = pr * (0.5 - i * 0.025)
-    ctx.beginPath()
-    ctx.arc(tr.x, tr.y, trSize, 0, Math.PI * 2)
-    ctx.fillStyle = `rgba(255, 140, 20, ${trAlpha})`
-    ctx.shadowColor = `rgba(255, 100, 10, ${trAlpha * 0.5})`
-    ctx.shadowBlur = trSize * 1.5
-    ctx.fill()
-    ctx.shadowBlur = 0
-  }
+    const prev = trails[i - 1]
+    const cur = trails[i]
+    const alpha = cur.life * 0.7
+    if (alpha < 0.02) continue
 
-  const streakCount = 6
-  for (let i = 0; i < streakCount; i++) {
-    const angle = t * 3 + i * 1.05
-    const streakAlpha = 0.08 + 0.04 * Math.sin(t * 8 + i)
+    const sx = prev.x - cur.x
+    const sy = prev.y - cur.y
+    const segDist = Math.sqrt(sx * sx + sy * sy)
+    if (segDist > maxTrailDist) continue
+
     ctx.beginPath()
-    ctx.arc(px, py, pr * (1.1 + (i % 3) * 0.15), angle, angle + 0.35)
-    ctx.strokeStyle = `rgba(255, 200, 50, ${streakAlpha})`
-    ctx.lineWidth = 2 + Math.sin(t * 5 + i)
+    ctx.moveTo(cur.x, cur.y)
+    ctx.lineTo(prev.x, prev.y)
+    ctx.strokeStyle = `rgba(255, 180, 60, ${alpha})`
+    ctx.lineWidth = pr * cur.life * 0.4
     ctx.lineCap = 'round'
     ctx.stroke()
+
+    ctx.strokeStyle = `rgba(255, 255, 200, ${alpha * 0.5})`
+    ctx.lineWidth = pr * cur.life * 0.15
+    ctx.stroke()
   }
+
+  const glowR = pr * 1.25
+  const glowAlpha = 0.08 + 0.04 * Math.sin(t * 8)
+  const glowGrad = ctx.createRadialGradient(px, py, pr * 0.85, px, py, glowR)
+  glowGrad.addColorStop(0, `rgba(255, 200, 50, ${glowAlpha})`)
+  glowGrad.addColorStop(1, 'rgba(255, 100, 20, 0)')
+  ctx.beginPath()
+  ctx.arc(px, py, glowR, 0, Math.PI * 2)
+  ctx.fillStyle = glowGrad
+  ctx.fill()
 }
 
 function renderBubbleShield(ctx, px, py, pr, game) {
@@ -485,7 +482,9 @@ function renderWheel(game, ctx) {
   ctx.restore()
 }
 
-function renderPlanetAtmosphere(ctx, px, py, pr, time, dangerFactor, breathFactor) {
+function renderPlanetAtmosphere(ctx, px, py, pr, time, dangerFactor, breathFactor, sizeRatio) {
+  const slowdown = 1 / (1 + sizeRatio * 2)
+  const scaledTime = time * slowdown
   const br = pr * breathFactor
   const lightX = px - br * 0.45
   const lightY = py - br * 0.45
@@ -501,23 +500,24 @@ function renderPlanetAtmosphere(ctx, px, py, pr, time, dangerFactor, breathFacto
   ctx.fill()
 
   const atmosLayers = [
-    { count: 14, rMin: 0.97, rMax: 1.06, speed: 0.35, alpha: 0.14, lwMul: 0.14, hue: 200 },
-    { count: 14, rMin: 1.02, rMax: 1.12, speed: -0.28, alpha: 0.11, lwMul: 0.11, hue: 210 },
-    { count: 10, rMin: 0.93, rMax: 1.04, speed: 0.42, alpha: 0.10, lwMul: 0.16, hue: 190 },
-    { count: 10, rMin: 1.07, rMax: 1.18, speed: -0.22, alpha: 0.08, lwMul: 0.09, hue: 220 },
-    { count: 8,  rMin: 0.88, rMax: 1.00, speed: 0.50, alpha: 0.09, lwMul: 0.18, hue: 185 },
-    { count: 8,  rMin: 1.12, rMax: 1.25, speed: -0.18, alpha: 0.06, lwMul: 0.07, hue: 230 },
+    { count: Math.round(14 * (1 - sizeRatio * 0.6)), rMin: 0.97, rMax: 1.06, speed: 0.35, alpha: 0.14, lwMul: 0.14, hue: 200 },
+    { count: Math.round(14 * (1 - sizeRatio * 0.6)), rMin: 1.02, rMax: 1.12, speed: -0.28, alpha: 0.11, lwMul: 0.11, hue: 210 },
+    { count: Math.round(10 * (1 - sizeRatio * 0.6)), rMin: 0.93, rMax: 1.04, speed: 0.42, alpha: 0.10, lwMul: 0.16, hue: 190 },
+    { count: Math.round(10 * (1 - sizeRatio * 0.6)), rMin: 1.07, rMax: 1.18, speed: -0.22, alpha: 0.08, lwMul: 0.09, hue: 220 },
+    { count: Math.round(8 * (1 - sizeRatio * 0.6)), rMin: 0.88, rMax: 1.00, speed: 0.50, alpha: 0.09, lwMul: 0.18, hue: 185 },
+    { count: Math.round(8 * (1 - sizeRatio * 0.6)), rMin: 1.12, rMax: 1.25, speed: -0.18, alpha: 0.06, lwMul: 0.07, hue: 230 },
   ]
 
   for (const layer of atmosLayers) {
+    if (layer.count <= 0) continue
     for (let i = 0; i < layer.count; i++) {
       const seed = i * 137.5
-      const baseAngle = seed * 0.01745 + time * layer.speed * ((i & 1) ? 1 : -1)
-      const arcLen = Math.PI * (0.35 + 0.3 * Math.sin(time * 0.7 + seed * 3))
-      const midR = br * ((layer.rMin + layer.rMax) / 2 + (layer.rMax - layer.rMin) * 0.3 * Math.sin(time * 0.45 + seed))
-      const wobble = br * 0.02 * Math.sin(baseAngle * 3 + time * 1.3)
+      const baseAngle = seed * 0.01745 + scaledTime * layer.speed * slowdown * ((i & 1) ? 1 : -1)
+      const arcLen = Math.PI * (0.35 + 0.3 * Math.sin(scaledTime * 0.7 + seed * 3))
+      const midR = br * ((layer.rMin + layer.rMax) / 2 + (layer.rMax - layer.rMin) * 0.3 * Math.sin(scaledTime * 0.45 + seed))
+      const wobble = br * 0.02 * Math.sin(baseAngle * 3 + scaledTime * 1.3)
       const dist = midR + wobble
-      const pulse = 0.5 + 0.5 * Math.sin(time * 1.1 + seed)
+      const pulse = 0.5 + 0.5 * Math.sin(scaledTime * 1.1 + seed)
       const alpha = layer.alpha * (0.55 + 0.45 * pulse)
       const lw = br * layer.lwMul * (0.65 + 0.35 * pulse)
 
@@ -541,12 +541,12 @@ function renderPlanetAtmosphere(ctx, px, py, pr, time, dangerFactor, breathFacto
     }
   }
 
-  const vortexCount = 6
+  const vortexCount = Math.max(2, Math.round(6 * (1 - sizeRatio * 0.5)))
   for (let i = 0; i < vortexCount; i++) {
-    const vx = px + Math.cos(time * 0.6 + i * 1.05) * br * 1.15
-    const vy = py + Math.sin(time * 0.6 + i * 1.05) * br * 1.15
-    const vr = Math.max(0.02, br * (0.15 + 0.2 * Math.sin(time * 1.5 + i)))
-    const va = 0.06 + 0.04 * Math.sin(time * 2 + i * 2)
+    const vx = px + Math.cos(scaledTime * 0.6 + i * 1.05) * br * 1.15
+    const vy = py + Math.sin(scaledTime * 0.6 + i * 1.05) * br * 1.15
+    const vr = Math.max(0.02, br * (0.15 + 0.2 * Math.sin(scaledTime * 1.5 + i)))
+    const va = 0.06 + 0.04 * Math.sin(scaledTime * 2 + i * 2)
     const vGrad = ctx.createRadialGradient(vx, vy, 0, vx, vy, vr)
     vGrad.addColorStop(0, `rgba(${160 + dangerFactor * 40}, ${200 - dangerFactor * 50}, ${240 - dangerFactor * 40}, ${va})`)
     vGrad.addColorStop(1, 'rgba(120, 170, 220, 0)')
@@ -573,20 +573,20 @@ function renderPlanetAtmosphere(ctx, px, py, pr, time, dangerFactor, breathFacto
 
   if (gameRules.visualEffects.edgeGlow.enabled) {
     const eg = gameRules.visualEffects.edgeGlow
-    const glowAlpha = eg.baseIntensity + eg.pulseAmplitude * Math.sin(time * eg.pulseSpeed)
-    const glowR = br * (1.08 + 0.06 * Math.sin(time * 2.5 + 1.5))
+    const glowAlpha = eg.baseIntensity + eg.pulseAmplitude * Math.sin(scaledTime * eg.pulseSpeed)
+    const glowR = br * (1.08 + 0.06 * Math.sin(scaledTime * 2.5 + 1.5))
     ctx.beginPath()
     ctx.arc(px, py, glowR, 0, Math.PI * 2)
     ctx.strokeStyle = `rgba(${140 + dangerFactor * 100}, ${200 - dangerFactor * 100}, ${255 - dangerFactor * 80}, ${glowAlpha + dangerFactor * 0.1})`
-    ctx.lineWidth = 3 + 2 * Math.sin(time * 2.5)
+    ctx.lineWidth = 3 + 2 * Math.sin(scaledTime * 2.5)
     ctx.shadowColor = `rgba(${120 + dangerFactor * 120}, ${180 - dangerFactor * 100}, ${255 - dangerFactor * 80}, ${(glowAlpha + dangerFactor * 0.1) * 0.7})`
-    ctx.shadowBlur = 15 + 10 * Math.sin(time * 2)
+    ctx.shadowBlur = 15 + 10 * Math.sin(scaledTime * 2)
     ctx.stroke()
     ctx.shadowBlur = 0
 
     if (dangerFactor > 0.1) {
       const warnAlpha = dangerFactor * 0.25
-      const warnR = br * (1.2 + dangerFactor * 0.3 + 0.12 * Math.sin(time * 6))
+      const warnR = br * (1.2 + dangerFactor * 0.3 + 0.12 * Math.sin(scaledTime * 6))
       const warnGrad = ctx.createRadialGradient(px, py, br * 0.9, px, py, warnR)
       warnGrad.addColorStop(0, 'rgba(255, 60, 30, 0)')
       warnGrad.addColorStop(0.6, `rgba(255, 40, 20, ${warnAlpha * 0.4})`)
@@ -598,17 +598,17 @@ function renderPlanetAtmosphere(ctx, px, py, pr, time, dangerFactor, breathFacto
     }
   }
 
-  const orbitParticleCount = 50
+  const orbitParticleCount = Math.max(8, Math.round(50 * (1 - sizeRatio * 0.6)))
   for (let i = 0; i < orbitParticleCount; i++) {
     const seed = i * 277.7
-    const speed = 0.4 + (i % 5) * 0.25
-    const orbitR = br * (1.08 + (i % 4) * 0.1 + 0.06 * Math.sin(time * 0.3 + seed))
-    const angle = time * speed * ((i & 1) ? 1 : -1) + seed * 0.01745
+    const speed = (0.4 + (i % 5) * 0.25) * slowdown
+    const orbitR = br * (1.08 + (i % 4) * 0.1 + 0.06 * Math.sin(scaledTime * 0.3 + seed))
+    const angle = scaledTime * speed * ((i & 1) ? 1 : -1) + seed * 0.01745
     const ox = px + Math.cos(angle) * orbitR
     const oy = py + Math.sin(angle) * orbitR
     const lightF = 0.5 + 0.5 * Math.cos(angle - Math.PI * 0.75)
-    const oAlpha = (0.15 + 0.2 * Math.sin(time * 1.5 + seed)) * lightF * 0.6
-    const oSize = Math.max(0.1, 1 + 2 * Math.sin(time * 2 + seed))
+    const oAlpha = (0.15 + 0.2 * Math.sin(scaledTime * 1.5 + seed)) * lightF * 0.6
+    const oSize = Math.max(0.1, 1 + 2 * Math.sin(scaledTime * 2 + seed))
     if (oAlpha < 0.02) continue
 
     ctx.beginPath()
@@ -681,6 +681,28 @@ function renderVenueBackground(game, ctx, W, H, cameraX, cameraY) {
   ctx.fillStyle = bgColor
   ctx.fillRect(0, 0, W, H)
 
+  if (venue.bgImage && game.loadedImages) {
+    let bgImg = game.loadedImages[venue.bgImage]
+    if (!bgImg) {
+      bgImg = new Image()
+      bgImg.src = venue.bgImage
+      game.loadedImages[venue.bgImage] = bgImg
+    }
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+      const worldW = gameRules.world.width
+      const worldH = gameRules.world.height
+      const iw = bgImg.naturalWidth
+      const ih = bgImg.naturalHeight
+      const sx = (cameraX / worldW) * iw
+      const sy = (cameraY / worldH) * ih
+      const sw = (W / worldW) * iw
+      const sh = (H / worldH) * ih
+      ctx.globalAlpha = 0.35
+      ctx.drawImage(bgImg, sx, sy, sw, sh, 0, 0, W, H)
+      ctx.globalAlpha = 1
+    }
+  }
+
   const worldW = gameRules.world.width
   const worldH = gameRules.world.height
 
@@ -728,7 +750,7 @@ function renderVenueBackground(game, ctx, W, H, cameraX, cameraY) {
 }
 
 function render3DSphere(ctx, x, y, r, t, cfg) {
-  if (cfg.shadow && r > 8) {
+  if (cfg.shadow && r > 8 && r <= 25) {
     ctx.save()
     ctx.beginPath()
     ctx.ellipse(x + r * 0.15, y + r * 0.3, r * 0.7, r * 0.25, 0, 0, Math.PI * 2)
@@ -736,6 +758,13 @@ function render3DSphere(ctx, x, y, r, t, cfg) {
     ctx.filter = 'blur(3px)'
     ctx.fill()
     ctx.filter = 'none'
+    ctx.restore()
+  } else if (cfg.shadow && r > 25) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.ellipse(x + r * 0.15, y + r * 0.3, r * 0.7, r * 0.25, 0, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.15)'
+    ctx.fill()
     ctx.restore()
   }
 
@@ -834,10 +863,12 @@ export function renderImages(game) {
 
   const ve = gameRules.visualEffects
   let breathFactor = 1
+  let sizeRatio = 0
   if (ve.breathing.enabled) {
     const pr = game.player ? game.player.circleRadius : gameRules.player.initialRadius
     const t = Math.min(1, (pr - gameRules.player.initialRadius) / (gameRules.player.maxRadius - gameRules.player.initialRadius))
-    const speed = ve.breathing.speedMin + (ve.breathing.speedMax - ve.breathing.speedMin) * t
+    sizeRatio = t
+    const speed = ve.breathing.speedMin + (ve.breathing.speedMax - ve.breathing.speedMin) * Math.pow(t, ve.breathing.speedExponent || 0.5)
     breathFactor = 1 + ve.breathing.amplitude * Math.sin(now * Math.PI * 2 * speed)
   }
 
@@ -851,22 +882,25 @@ export function renderImages(game) {
     }
   }
 
-  let dangerFactor = 0
-  if (ve.warning.enabled && game.player) {
-    const playerR = game.player.circleRadius
-    for (const e of game.entities) {
-      if (e.label !== 'predator') continue
-      if (!e.circleRadius || e.circleRadius <= playerR) continue
-      const dx = e.position.x - game.player.position.x
-      const dy = e.position.y - game.player.position.y
-      const dist = Math.sqrt(dx * dx + dy * dy)
-      if (dist < ve.warning.range) {
-        const d = Math.max(0, 1 - dist / ve.warning.range)
-        dangerFactor = Math.max(dangerFactor, d * ve.warning.dangerMaxFactor)
+  let dangerFactor = game._dangerFactor || 0
+  if (game._dangerTick == null) game._dangerTick = 0
+  game._dangerTick++
+  if (game._dangerTick % 4 === 0) {
+    dangerFactor = 0
+    if (ve.warning.enabled && game.player) {
+      const playerR = game.player.circleRadius
+      for (const e of game.entities) {
+        if (e.label !== 'venueBoss') continue
+        const dx = game.player.position.x - e.position.x
+        const dy = game.player.position.y - e.position.y
+        const d = Math.sqrt(dx * dx + dy * dy)
+        if (d < ve.warning.range + playerR) {
+          dangerFactor = Math.max(dangerFactor, (1 - d / (ve.warning.range + playerR)) * ve.warning.dangerMaxFactor)
+        }
       }
     }
+    game._dangerFactor = dangerFactor
   }
-  game._dangerFactor = dangerFactor
 
   renderVenueBackground(game, ctx, W, H, cameraX, cameraY)
 
@@ -917,6 +951,14 @@ export function renderImages(game) {
   game.entities.forEach(e => {
     if (!e.position || !e.circleRadius) return
 
+    const x = e.position.x - cameraX
+    const y = e.position.y - cameraY
+
+    if (e.label !== 'player') {
+      const margin = 100
+      if (x < -margin || x > W + margin || y < -margin || y > H + margin) return
+    }
+
     const isPlayer = e.label === 'player'
     let imagePath
     if (isPlayer && game.activeSkin) {
@@ -929,18 +971,16 @@ export function renderImages(game) {
     const img = useImg ? game.loadedImages[imagePath] : null
     const ok = img && img.complete && img.naturalWidth > 0
 
-    const x = e.position.x - cameraX
-    const y = e.position.y - cameraY
     const r = isPlayer ? e.circleRadius * breathFactor : e.circleRadius
 
     if (e.label !== 'player' && game.player) {
-      const bw = 3
       const pr = game.player.circleRadius
+      const borderAlpha = Math.min(0.25, 0.05 + pr / Math.max(e.circleRadius, 1) * 0.04)
       ctx.beginPath()
-      ctx.arc(x, y, r + 4 + bw, 0, Math.PI * 2)
-      ctx.arc(x, y, r + 4, 0, Math.PI * 2, true)
-      ctx.fillStyle = r < pr ? '#00ff64' : '#ff3232'
-      ctx.fill()
+      ctx.arc(x, y, r + 2, 0, Math.PI * 2)
+      ctx.strokeStyle = r < pr ? `rgba(0, 255, 100, ${borderAlpha})` : `rgba(255, 50, 50, ${borderAlpha})`
+      ctx.lineWidth = 1.5
+      ctx.stroke()
 
       if (r > 15) {
         const name = getTierName(e.CM || 0)
@@ -986,10 +1026,117 @@ export function renderImages(game) {
     if (isPlayer && ve.movementStretch.enabled && game.moveDirection) {
       ctx.restore()
     }
+
+    if (e.label === 'venueBoss') {
+      ctx.save()
+      const glowPulse = 0.6 + 0.4 * Math.sin(now * 0.003)
+      const glowR = r * (1.2 + 0.15 * glowPulse)
+      const glowGrad = ctx.createRadialGradient(x, y, r * 0.9, x, y, glowR)
+      glowGrad.addColorStop(0, 'rgba(255, 80, 0, 0)')
+      glowGrad.addColorStop(0.5, `rgba(255, 50, 0, ${0.25 * glowPulse})`)
+      glowGrad.addColorStop(1, 'rgba(255, 20, 0, 0)')
+      ctx.beginPath()
+      ctx.arc(x, y, glowR, 0, Math.PI * 2)
+      ctx.fillStyle = glowGrad
+      ctx.fill()
+      ctx.restore()
+
+      const hpPct = Math.max(0, (e.hp || 0) / (e.maxHp || 1))
+      const barW = r * 2
+      const barH = Math.max(3, r * 0.15)
+      const barY = y - r - 12
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'
+      ctx.fillRect(x - barW / 2 - 1, barY - 1, barW + 2, barH + 2)
+      ctx.fillStyle = '#ff3300'
+      ctx.fillRect(x - barW / 2, barY, barW, barH)
+      ctx.fillStyle = hpPct > 0.5 ? '#ffcc00' : hpPct > 0.25 ? '#ff6600' : '#ff2200'
+      ctx.fillRect(x - barW / 2, barY, barW * hpPct, barH)
+    }
   })
 
+  if (game._bossBullets && game._bossBullets.length > 0) {
+    game._bossBullets.forEach(b => {
+      const bx = b.x - cameraX
+      const by = b.y - cameraY
+      ctx.beginPath()
+      ctx.arc(bx, by, b.r, 0, Math.PI * 2)
+      ctx.fillStyle = `rgba(255, 60, 20, 0.9)`
+      ctx.shadowColor = 'rgba(255, 0, 0, 0.6)'
+      ctx.shadowBlur = 8
+      ctx.fill()
+      ctx.shadowBlur = 0
+      ctx.beginPath()
+      ctx.arc(bx, by, b.r * 1.3, 0, Math.PI * 2)
+      ctx.strokeStyle = `rgba(255, 100, 50, 0.4)`
+      ctx.lineWidth = 1
+      ctx.stroke()
+    })
+  }
+
+  if (game._bullets && game._bullets.length > 0) {
+    game._bullets.forEach(b => {
+      const bx = b.x - cameraX
+      const by = b.y - cameraY
+      ctx.beginPath()
+      ctx.arc(bx, by, b.r, 0, Math.PI * 2)
+      ctx.fillStyle = `rgba(100, 220, 255, 0.9)`
+      ctx.shadowColor = 'rgba(80, 180, 255, 0.7)'
+      ctx.shadowBlur = 6
+      ctx.fill()
+      ctx.shadowBlur = 0
+    })
+  }
+
+  if (game._bossItems && game._bossItems.length > 0) {
+    game._bossItems.forEach(item => {
+      const ix = item.x - cameraX
+      const iy = item.y - cameraY
+      if (ix < -50 || ix > W + 50 || iy < -50 || iy > H + 50) return
+
+      const pulse = item.r + Math.sin(now * 0.006 + item.pulse) * 3
+      ctx.beginPath()
+      ctx.arc(ix, iy, pulse * 1.5, 0, Math.PI * 2)
+      ctx.fillStyle = `rgba(255, 215, 0, ${0.15 + Math.sin(now * 0.005 + item.pulse) * 0.08})`
+      ctx.fill()
+
+      ctx.beginPath()
+      ctx.arc(ix, iy, pulse, 0, Math.PI * 2)
+      const itemGrad = ctx.createRadialGradient(ix, iy, 0, ix, iy, pulse)
+      itemGrad.addColorStop(0, '#ffd700')
+      itemGrad.addColorStop(0.6, '#ff8c00')
+      itemGrad.addColorStop(1, '#ff4500')
+      ctx.fillStyle = itemGrad
+      ctx.fill()
+
+      ctx.fillStyle = '#fff'
+      ctx.font = `bold ${pulse * 0.7}px Arial`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('⚡', ix, iy)
+
+      if (game.player) {
+        const ddx = game.player.position.x - item.x
+        const ddy = game.player.position.y - item.y
+        const d = ddx * ddx + ddy * ddy
+        const pickR = game.player.circleRadius + pulse
+        if (d < pickR * pickR) {
+          game._bulletAmmo += item.ammo
+          const idx = game._bossItems.indexOf(item)
+          if (idx >= 0) game._bossItems.splice(idx, 1)
+        }
+      }
+    })
+  }
+
+  if (game._boss && game._bulletAmmo != null) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
+    ctx.font = 'bold 14px Arial'
+    ctx.textAlign = 'center'
+    ctx.fillText(`🔫 子弹: ${game._bulletAmmo}  |  按空格发射`, W / 2, 50)
+  }
+
   if (game.player) {
-    renderPlanetAtmosphere(ctx, W / 2, H / 2, game.player.circleRadius, now, dangerFactor, breathFactor)
+    renderPlanetAtmosphere(ctx, W / 2, H / 2, game.player.circleRadius, now, dangerFactor, breathFactor, sizeRatio)
     renderSwallowEffect(ctx, W / 2, H / 2, game.player.circleRadius * breathFactor, game)
     if (game.player.shield) {
       renderBubbleShield(ctx, W / 2, H / 2, game.player.circleRadius, game)

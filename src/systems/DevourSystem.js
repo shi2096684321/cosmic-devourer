@@ -1,20 +1,25 @@
-import { World, Body } from 'matter-js'
+import { Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
 import { cmToRadius, calculateLevel } from './LevelSystem.js'
 import { spawnSmallEntity } from '../entities/EntitySpawner.js'
 import { SoundSystem } from './SoundSystem.js'
+import { releaseToPool } from './ObjectPool.js'
 
 function removeEntity(world, entities, prey) {
-  try {
-    World.remove(world, prey)
-    const index = entities.indexOf(prey)
-    if (index > -1) entities.splice(index, 1)
-  } catch (error) {
-    console.error('移除实体错误:', error)
-  }
+  releaseToPool(world, entities, prey)
 }
 
 export function checkDevour(game, eater, prey) {
+  if (game._boss && eater.label === 'player') {
+    const factor = gameRules.bosses.eatToBulletFactor || 0.15
+    const bullets = Math.max(1, Math.round((prey.CM || 1) * factor))
+    game._bulletAmmo = (game._bulletAmmo || 0) + bullets
+    game.eatCount++
+    SoundSystem.playEat()
+    removeEntity(game.engine.world, game.entities, prey)
+    return
+  }
+
   eater.CM += prey.CM * gameRules.devour.cmGainFactor
 
   const maxRadius = gameRules.player.maxRadius
@@ -53,7 +58,7 @@ export function checkDevour(game, eater, prey) {
 
   if (timeElapsed > 0) {
     game.eatSpeed = game.eatCount / timeElapsed
-    const entityCount = game.entities.filter(e => e.label === 'entity' || e.label === 'predator').length
+    const entityCount = game.entities.filter(e => e.label === 'robot').length
     const speedFactor = 1 + game.eatSpeed * 0.1
     const countFactor = Math.max(0.5, 1 / (1 + (30 - entityCount) * 0.05))
     game.spawnInterval = Math.max(gameRules.entities.minSpawnInterval, game.baseSpawnInterval / (speedFactor * countFactor))

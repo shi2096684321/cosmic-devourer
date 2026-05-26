@@ -1,24 +1,58 @@
 import { Body } from 'matter-js'
 import gameRules from '../../game_rules.js'
 
+const AI_CELL = 300
+
+function aiHash(entities) {
+  const grid = {}
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i]
+    if (!e || !e.position) continue
+    if (e.label !== 'robot') continue
+    const gx = Math.floor(e.position.x / AI_CELL)
+    const gy = Math.floor(e.position.y / AI_CELL)
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const key = `${gx + dx},${gy + dy}`
+        if (!grid[key]) grid[key] = []
+        grid[key].push(e)
+      }
+    }
+  }
+  return grid
+}
+
+function cellNeighbors(grid, x, y) {
+  const gx = Math.floor(x / AI_CELL)
+  const gy = Math.floor(y / AI_CELL)
+  const all = []
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const cell = grid[`${gx + dx},${gy + dy}`]
+      if (cell) {
+        for (const e of cell) all.push(e)
+      }
+    }
+  }
+  return all
+}
+
 export function updateEntities(game) {
+  if (!game.entities || game.entities.length === 0) return
+
   const detectionRange = game.aiDetectionRange || gameRules.ai.detectionRange
   const smallThreshold = gameRules.ai.smallSizeThreshold
   const chaseProb = game.aiChaseProbability || gameRules.ai.chaseProbability
   const maxSpeed = game.aiMaxSpeed || gameRules.entities.maxSpeed
-  const pSpeedMult = game.predatorSpeedMult || 1
+
+  const grid = aiHash(game.entities)
 
   game.entities.forEach(entity => {
-    if (entity.label !== 'entity' && entity.label !== 'predator') return
+    if (entity.label !== 'robot') return
 
     const ex = entity.position.x
     const ey = entity.position.y
     const radius = entity.circleRadius || 20
-
-    if (entity.label === 'predator') {
-      updatePredatorAI(entity, game.entities, detectionRange, chaseProb, maxSpeed, pSpeedMult)
-      return
-    }
 
     const pdx = ex - game.player.position.x
     const pdy = ey - game.player.position.y
@@ -33,7 +67,8 @@ export function updateEntities(game) {
     }
 
     if (radius > smallThreshold) {
-      updateMediumAI(entity, game.entities, game.player, detectionRange, chaseProb, maxSpeed)
+      const neighbors = cellNeighbors(grid, ex, ey)
+      updateRobotAI(entity, neighbors, game.player, detectionRange, chaseProb, maxSpeed)
       return
     }
 
@@ -53,46 +88,7 @@ function randomWalk(entity, maxSpeed) {
   }
 }
 
-function updatePredatorAI(entity, entities, detectionRange, chaseProb, maxSpeed, pSpeedMult) {
-  const ex = entity.position.x
-  const ey = entity.position.y
-  const radius = entity.circleRadius || 20
-
-  let closestTarget = null
-  let closestDist = detectionRange * 2
-  let goRandom = false
-
-  for (let i = 0; i < entities.length; i++) {
-    const target = entities[i]
-    if (!target || !target.position || target === entity) continue
-    if (target.label !== 'entity' && target.label !== 'player') continue
-
-    const tdx = ex - target.position.x
-    const tdy = ey - target.position.y
-    const tdist = Math.sqrt(tdx * tdx + tdy * tdy)
-
-    if (tdist < closestDist && target.circleRadius < radius * gameRules.devour.sizeRatio) {
-      closestDist = tdist
-      closestTarget = target
-    }
-  }
-
-  if (closestTarget && closestDist < detectionRange * 2 && Math.random() < chaseProb * 2) {
-    const tdx = ex - closestTarget.position.x
-    const tdy = ey - closestTarget.position.y
-    const tdist = Math.sqrt(tdx * tdx + tdy * tdy)
-    if (tdist > 0) {
-      const speed = randomSpeed(maxSpeed) * pSpeedMult
-      Body.setVelocity(entity, { x: (-tdx / tdist) * speed, y: (-tdy / tdist) * speed })
-    }
-  } else if (Math.random() < 0.02) {
-    goRandom = true
-  }
-
-  if (goRandom) randomWalk(entity, maxSpeed)
-}
-
-function updateMediumAI(entity, entities, player, detectionRange, chaseProb, maxSpeed) {
+function updateRobotAI(entity, neighbors, player, detectionRange, chaseProb, maxSpeed) {
   const ex = entity.position.x
   const ey = entity.position.y
   const radius = entity.circleRadius || 20
@@ -102,10 +98,10 @@ function updateMediumAI(entity, entities, player, detectionRange, chaseProb, max
   let preyDist = detectionRange
   let threatDist = detectionRange
 
-  for (let i = 0; i < entities.length; i++) {
-    const target = entities[i]
+  for (let i = 0; i < neighbors.length; i++) {
+    const target = neighbors[i]
     if (!target || !target.position || target === entity) continue
-    if (target.label !== 'entity' && target.label !== 'player') continue
+    if (target.label !== 'robot' && target.label !== 'player') continue
 
     const tdx = ex - target.position.x
     const tdy = ey - target.position.y

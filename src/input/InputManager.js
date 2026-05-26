@@ -5,13 +5,6 @@ import gameRules from '../../game_rules.js'
 export function setupEventListeners(game) {
   const canvas = game.canvas
 
-  window.addEventListener('resize', () => {
-    canvas.width = window.innerWidth
-    canvas.height = window.innerHeight
-    game.render.options.width = window.innerWidth
-    game.render.options.height = window.innerHeight
-  })
-
   canvas.addEventListener('click', (e) => {
     if (!game.player) return
     if (game._wheelJustClosed) { game._wheelJustClosed = false; return }

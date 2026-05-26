@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>寰宇吞噬体 - Cosmic Devourer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>星空吃吃吃：吞噬进化</title>
     <style>
         * {
             margin: 0;
@@ -15,12 +15,17 @@
             font-family: Arial, sans-serif;
             overflow: hidden;
             background: #000011;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
         }
 
         #game-container {
             position: relative;
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
         }
 
         #gameCanvas {
@@ -28,6 +33,7 @@
             top: 0;
             left: 0;
             z-index: 1;
+            touch-action: none;
         }
 
         #gameUI {
@@ -211,9 +217,67 @@
             transition: all 0.3s ease;
         }
 
-        #startBtn:hover, #restartBtn:hover {
+        #startBtn:hover, #restartBtn:hover, #continueBtn:hover {
             background: #45a049;
             transform: scale(1.05);
+        }
+
+        #bossIntro {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 18;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            animation: bossIntroAnim 3s ease-out forwards;
+        }
+        @keyframes bossIntroAnim {
+            0% { opacity: 0; }
+            15% { opacity: 1; }
+            85% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        #bossIntroImg {
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid rgba(255, 60, 0, 0.6);
+            box-shadow: 0 0 60px rgba(255, 40, 0, 0.5), 0 0 120px rgba(255, 20, 0, 0.2);
+            animation: bossPulseEntry 0.8s ease-out;
+            margin-bottom: 20px;
+        }
+        @keyframes bossPulseEntry {
+            0% { transform: scale(0.3); }
+            60% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+        #bossIntroName {
+            color: #ff4444;
+            font-size: 42px;
+            text-shadow: 0 0 30px rgba(255, 50, 0, 0.7);
+            margin-bottom: 12px;
+            letter-spacing: 6px;
+            animation: bossTextShake 0.15s ease-in-out 0.8s 6;
+        }
+        @keyframes bossTextShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        #bossIntroSub {
+            color: rgba(255, 200, 150, 0.85);
+            font-size: 18px;
+            letter-spacing: 4px;
+        }
+
+        @media (max-width: 768px) {
+            #bossIntroImg { width: 120px; height: 120px; }
+            #bossIntroName { font-size: 28px; letter-spacing: 3px; }
+            #bossIntroSub { font-size: 14px; }
         }
 
         #gameOverScreen {
@@ -236,6 +300,86 @@
             font-size: 36px;
             margin-bottom: 20px;
             text-shadow: 0 0 10px rgba(244, 67, 54, 0.5);
+        }
+
+        #winScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 20;
+            pointer-events: auto;
+            overflow: hidden;
+        }
+        #winCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        #winContent {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            animation: winFadeIn 1s ease-out 1.5s both;
+        }
+        @keyframes winFadeIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        #winTitle {
+            color: #ffd700;
+            font-size: 48px;
+            margin-bottom: 16px;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.6), 0 0 60px rgba(255, 200, 0, 0.3);
+            animation: winPulse 2s ease-in-out infinite 2.5s;
+        }
+        @keyframes winPulse {
+            0%, 100% { text-shadow: 0 0 30px rgba(255, 215, 0, 0.6); }
+            50% { text-shadow: 0 0 60px rgba(255, 215, 0, 0.9), 0 0 100px rgba(255, 200, 0, 0.5); }
+        }
+        #winSubtitle {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 20px;
+            margin-bottom: 24px;
+            letter-spacing: 4px;
+        }
+        #winScore {
+            color: #4CAF50;
+            font-size: 22px;
+            margin-bottom: 12px;
+        }
+        #winEasterEgg {
+            color: rgba(180, 200, 255, 0.6);
+            font-size: 14px;
+            margin-bottom: 36px;
+            font-style: italic;
+            letter-spacing: 2px;
+        }
+        #winRestartBtn {
+            padding: 18px 40px;
+            background: linear-gradient(135deg, #ffd700, #ff8c00);
+            color: #1a0500;
+            border: none;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            letter-spacing: 6px;
+        }
+        #winRestartBtn:hover {
+            transform: scale(1.08);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
         }
 
         #venueDisplay {
@@ -270,6 +414,20 @@
             margin-top: 8px;
             text-shadow: 0 0 15px rgba(150, 150, 255, 0.4);
             letter-spacing: 2px;
+        }
+
+        #venueImage {
+            display: none;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-top: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);
+        }
+        #venueDisplay.show #venueImage[src] {
+            display: block;
         }
 
         @keyframes venueFlyIn {
@@ -563,6 +721,13 @@
             line-height: 1.3;
         }
 
+        .col-condition {
+            font-size: 9px;
+            color: rgba(180, 220, 255, 0.5);
+            margin-bottom: 4px;
+            letter-spacing: 1px;
+        }
+
         #finalScore {
             color: white;
             font-size: 24px;
@@ -571,27 +736,169 @@
 
         @media (max-width: 768px) {
             #playerInfo {
-                font-size: 14px;
-                padding: 5px;
-            }
-            
-            .skill-btn {
-                padding: 5px 10px;
                 font-size: 12px;
+                padding: 6px 8px;
+                top: 8px;
+                left: 8px;
+            }
+
+            #playerInfo div {
+                margin-bottom: 1px;
+            }
+
+            #skills {
+                top: 8px;
+                right: 8px;
+                gap: 5px;
+            }
+
+            .skill-btn {
+                padding: 8px 10px;
+                font-size: 11px;
+                min-width: 0;
             }
             
+            #manaContainer {
+                top: 8px;
+                width: 160px;
+                height: 14px;
+            }
+
             #minimap {
-                width: 100px;
-                height: 100px;
+                width: 80px;
+                height: 80px;
+                bottom: 10px;
+                left: 10px;
             }
             
             #dangerIndicator {
-                width: 80px;
-                height: 80px;
+                width: 60px;
+                height: 60px;
+                bottom: 10px;
+                right: 10px;
             }
             
             #startScreen h1 {
-                font-size: 36px;
+                font-size: 28px;
+            }
+
+            #startScreen p {
+                font-size: 14px;
+            }
+
+            #startBtn, #restartBtn, #continueBtn {
+                padding: 12px 24px;
+                font-size: 16px;
+            }
+
+            #gameOverScreen h2 {
+                font-size: 24px;
+            }
+
+            #winTitle {
+                font-size: 28px;
+            }
+            #winSubtitle {
+                font-size: 13px;
+                letter-spacing: 1px;
+            }
+            #winRestartBtn {
+                padding: 12px 28px;
+                font-size: 16px;
+            }
+
+            #finalScore {
+                font-size: 18px;
+            }
+
+            #venueName {
+                font-size: 24px;
+            }
+
+            #venueSubtitle {
+                font-size: 14px;
+            }
+
+            #venueImage {
+                width: 80px;
+                height: 80px;
+            }
+
+            #collectionPanel {
+                width: 95vw;
+                max-width: none;
+            }
+
+            .col-header h2 {
+                font-size: 20px;
+            }
+
+            .col-card {
+                width: 90px;
+            }
+
+            .col-img-wrap {
+                width: 60px;
+                height: 60px;
+            }
+
+            #collectionBtn {
+                top: 8px;
+                right: 120px;
+                font-size: 12px;
+                padding: 4px 8px;
+            }
+
+            #skinEntry {
+                top: 8px;
+                right: 185px;
+                width: 28px;
+                height: 28px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            #playerInfo {
+                font-size: 11px;
+                padding: 4px 6px;
+            }
+
+            .skill-btn {
+                padding: 6px 8px;
+                font-size: 10px;
+            }
+
+            #manaContainer {
+                width: 120px;
+                height: 12px;
+            }
+
+            #minimap {
+                width: 60px;
+                height: 60px;
+            }
+
+            #startScreen h1 {
+                font-size: 24px;
+            }
+
+            .col-card {
+                width: 75px;
+            }
+
+            .col-img-wrap {
+                width: 50px;
+                height: 50px;
+            }
+
+            #collectionBtn {
+                font-size: 11px;
+                padding: 3px 6px;
+            }
+
+            #skinEntry {
+                width: 24px;
+                height: 24px;
             }
         }
     </style>
@@ -622,6 +929,7 @@
             <div id="venueDisplay">
                 <span id="venueName"></span>
                 <span id="venueSubtitle"></span>
+                <img id="venueImage" alt="" />
             </div>
             <button id="collectionBtn" style="display:none">★ 星图图鉴</button>
             <button id="skinEntry" style="display:none"><img id="skinThumb" alt="皮肤" /><span id="skinLabel">外观</span></button>
@@ -635,8 +943,9 @@
             </div>
         </div>
         <div id="startScreen">
-            <h1>寰宇吞噬体</h1>
-            <p>通过吞噬比你弱小的生物来成长</p>
+            <h1>星空吃吃吃：吞噬进化</h1>
+            <p>吞噬星球，吞噬星系，吞噬整个宇宙</p>
+            <p id="storyIntro" style="color:rgba(200,200,255,0.7); font-size:13px; max-width:420px; line-height:1.7; margin-bottom:20px; letter-spacing:1px;"></p>
             <button id="startBtn">开始游戏</button>
             <button id="continueBtn" style="display:none">继续游戏</button>
         </div>
@@ -644,6 +953,22 @@
             <h2>游戏结束</h2>
             <p id="finalScore">最终CM: 0</p>
             <button id="restartBtn">重新开始</button>
+        </div>
+        <div id="bossIntro" style="display: none;">
+            <img id="bossIntroImg" alt="" />
+            <h2 id="bossIntroName"></h2>
+            <p id="bossIntroSub">守护者降临 — 击败它才能继续前进！</p>
+        </div>
+        <div id="winScreen" style="display: none;">
+            <canvas id="winCanvas"></canvas>
+            <div id="winContent">
+                <h2 id="winTitle">🌌 宇宙吞噬者</h2>
+                <p id="winSubtitle">你已吞噬了整个星系，成为了真正的霸主</p>
+                <p id="winScore"></p>
+                <p id="winStory" style="display:none; color: rgba(255,255,255,0.75); font-size: 15px; max-width: 500px; line-height: 1.8; text-align: center; padding: 0 20px; margin-bottom: 20px; letter-spacing: 1px;"></p>
+                <p id="winEasterEgg"></p>
+                <button id="winRestartBtn">再次轮回</button>
+            </div>
         </div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>

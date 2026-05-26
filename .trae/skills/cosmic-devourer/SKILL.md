@@ -1,16 +1,17 @@
 ---
 name: "cosmic-devourer"
-description: "寰宇吞噬体 (Cosmic Devourer) - 太空题材吞噬成长游戏。基于 Matter.js + Canvas 的 Web 游戏。Invoke when working in d:\\program\\ai-game project."
+description: "星空吃吃吃：吞噬进化 (Cosmic Devourer) - 太空题材吞噬成长游戏。基于 Matter.js + Canvas 的 Web 游戏。Invoke when working in d:\\program\\ai-game project."
 ---
 
-# 寰宇吞噬体 (Cosmic Devourer)
+# 星空吃吃吃：吞噬进化 (Cosmic Devourer)
 
 太空题材"大鱼吃小鱼"吞噬游戏。Vite + Matter.js + Canvas + JS ES Module。
 
 ## 入口 & 主循环
 
 - `index.html` → `src/main.js` (class `CosmicDevourer`)
-- 游戏循环: `tickDifficulty` → `handleKeyboardMovement` → `updateEntities(AI)` → `checkAndSpawnEntities` → 冷却tick → `tickBoost` → `tickAttract` → 蓝量恢复 → `Engine.update(1000/60)` → 进化计时 → 边界钳制 → `checkCollisions` → `renderImages`
+- 游戏循环: `tickDifficulty` → `handleKeyboardMovement` → `updateEntities(AI)` → `checkAndSpawnEntities` → 冷却tick → `tickBoost` → `tickAttract` → 蓝量恢复 → `Engine.update(1000/60)` → 进化计时 → 边界钳制 → `checkCollisions` → `renderImages` → `autoSave`(每10秒)
+- 图鉴打开时: `tickCollection` → `renderCollectionIfDirty`（暂停世界更新）
 - Matter.js 用于物理计算(velocity → 位置推导), **不使用** Matter.js 内置 Render 渲染器
 
 ## 核心架构 —— 有界地图 + 相机跟随
@@ -46,8 +47,11 @@ description: "寰宇吞噬体 (Cosmic Devourer) - 太空题材吞噬成长游戏
 | `src/systems/LevelSystem.js` | `calculateLevel(CM)`, `cmToRadius(CM)`, `getTierConfig(CM)`, `getTierName(CM)` |
 | `src/systems/ViewSystem.js` | 已废弃(有界地图不需要反向缩放), 函数体为空 |
 | `src/systems/SkillSystem.js` | `useSkill()`: W(护盾 flag+bubble视觉+免疫一次死亡+弹开); `tickBoost()`: Q(按住持续加速, 2.5倍速, 耗蓝0.7/帧, 蓝空过热90帧); `tickAttract()`: E(按住持续吸引, setPosition 匀速拉近, 耗蓝1.2/帧, 蓝空过热120帧) |
-| `src/rendering/ImageRenderer.js` | **核心渲染**: 场地背景(星云+星星色系) + 玩家永久3D大气 + Q加速拖尾(脉冲光环+14粒子+6光弧) + W水泡护盾(渐变膜+高光+10闪烁粒子) + 进化光效(粒子/能量弧/冲击环) + 等级提示文字 + 实体(相机偏移) + 方向箭头(屏幕中央) + 威胁圈 + 名称标签 |
-| `src/input/InputManager.js` | 键盘/鼠标(世界坐标方向)/UI按钮事件绑定(Q按住/skill1 mousedown+mouseup) |
+| `src/systems/SoundSystem.js` | **音效引擎**: Web Audio API 程序化合成 10 种音效（见音效系统章节），预留 `PROD_AUDIO_FILE` 标记替换高音质文件 |
+| `src/systems/SaveSystem.js` | **存档系统**: `saveGame()`/`loadSaveData()`/`deleteSave()`（游戏进度）；`saveCollection()`/`loadCollection()`（图鉴永久保留）；`saveSkin()`/`loadSkin()`（皮肤）；`autoSave()`（每10秒+beforeunload） |
+| `src/systems/ObjectPool.js` | **对象池**: `acquireFromPool()` 复用/新建 Body；`releaseToPool()` 归还；`releaseAllToPool()` 批量回收；池上限 300，Boss 不进池 |
+| `src/rendering/ImageRenderer.js` | **核心渲染**: 场地背景(星云+星星色系) + 玩家永久3D大气 + Q加速拖尾(脉冲光环+14粒子+6光弧) + W水泡护盾(渐变膜+高光+10闪烁粒子) + 进化光效(粒子/能量弧/冲击环) + 等级提示文字 + 实体(相机偏移) + 方向箭头(屏幕中央) + 威胁圈 + 名称标签 + 右键轮盘渲染 |
+| `src/input/InputManager.js` | 键盘/鼠标(左键点击/右键轮盘)/触屏轮盘(touchstart/move/end)/UI按钮事件绑定 |
 | `src/ui/HUD.js` | 左上角信息面板(含难度Lv) + 蓝条 + 技能冷却UI更新 + `showVenueTransition()` 场地转换提示 |
 | `src/ui/CollectionPanel.js` | **图鉴面板**: 24张常规星系卡片 + 5张隐藏星卡片(谜语暗示/金色样式), 解锁进度, 全屏暂停交互 |
 | `src/core/ResourceLoader.js` | 图片预加载 |
@@ -122,6 +126,62 @@ AISystem 和 EntitySpawner 从 `game.aiDetectionRange`/`aiChaseProbability`/`aiM
 - **Q 加速拖尾**: 按住 Q 时激活 — 橙金脉冲光环(呼吸收缩) + 14节蛇形拖尾粒子 + 6道旋转光弧
 - **W 水泡护盾**: 蓝色半透明泡泡 — 径向渐变膜 + 左上高光弧 + 10颗闪烁粒子 + 最后 25% 淡出
 - **进化特效**: 仅在等级提升时触发（见进化系统）, 72粒子系统(爆发/火星/拖尾循环)
+- **右键轮盘**: 右键按住出现圆形轮盘, 拖拽控制方向(手柄+8刻度+方向线), 死区15%, 手柄离中心越远速度越快。桌面右键 + 手机单指触屏均支持
+- **呼吸动画**: 球体半径脉动, 体积越小呼吸越快(3.0Hz → 1.2Hz 线性插值, 随半径渐变)
+
+## 皮肤系统
+
+- **解锁即换肤**: 图鉴中已解锁卡片可点击切换为对应星体的外观图片, 仅改变渲染图片, 体积(CM/radius)不受影响
+- **独立持久化**: localStorage key `cosmic_devourer_skin`, 不受游戏存档删档影响
+- **入口**: 底部圆形按钮显示当前皮肤缩略图(金色边框), 未选皮肤时显示灰色 `外观` 文字
+- **视觉反馈**: 当前皮肤卡片金色边框+发光+`使用中` 徽章, 点击已选皮肤取消回到默认(按CM自动匹配)
+- **代码链路**: `buildCard` 点击 → `game.setSkin(tier)` → `saveSkin()` + `updateSkinEntry()` → `ImageRenderer` 渲染时优先 `game.activeSkin.imagePath`
+
+## 音效系统
+
+通过 Web Audio API OscillatorNode 程序化合成, 无需外部音频文件。所有 `SoundSystem.play*()` 方法内部已有 `// PROD_AUDIO_FILE` 注释标记, 替换为 `decodeAudioData` + `BufferSource` 即可接入高音质 OGG/MP3。
+
+| 方法 | 触发时机 | 合成方式 |
+|------|----------|----------|
+| `playEat()` | 吞噬实体 | 正弦blip + 三角副音 + 白噪声 |
+| `playLevelUp()` | 等级提升 | 5音上行琶音 → 高音尾音 |
+| `playShield()` | W 激活护盾 | 水晶高音 + 三角泛音 + 高频噪 |
+| `tickBoost()` | Q 加速中(每12帧) | 低频锯齿波引擎声 |
+| `tickAttract()` | E 吸引中(每15帧) | 下降吸气声 + 低噪 |
+| `playKnockback()` | 护盾弹开敌人 | 低频方波打击声 |
+| `playGameOver()` | 游戏结束 | 5音下行哀叹 |
+| `playVenueTransition()` | 场地转换 | 3层递增和弦 |
+| `tickDanger()` | 掠食者接近(每50帧) | 低频方波脉冲 |
+| `playClick()` | UI点击(预留) | 短促高频 click |
+
+**配置**: `game_rules.js → sound: { enabled, masterVolume }`
+
+## 存档系统
+
+三个独立 localStorage key, 互不干扰：
+
+| Key | 内容 | 生命期 |
+|-----|------|--------|
+| `cosmic_devourer_save` | 游戏进度(玩家CM/位置/实体/场地/蓝量等) | 新游戏/死亡时删除 |
+| `cosmic_devourer_collection` | 图鉴解锁列表 | 永久保留 |
+| `cosmic_devourer_skin` | 当前皮肤 | 永久保留 |
+
+**自动保存**: 每 10 秒 + `beforeunload` 页面关闭前  
+**继续游戏**: 启动时检测存档存在 → 显示"继续游戏"按钮 → `loadGame()` 直接以保存半径创建 body（不再用有问题的 `Body.scale` 缩放）  
+**死亡**: 自动 `deleteSave()` 删档, 防止复活读档
+
+## 对象池
+
+复用 Matter.js Body 避免频繁创建/销毁导致的 GC 压力。
+
+**池参数**: `MAX_POOL_SIZE = 300`, Boss 不进池
+
+**接入点**:
+- `EntitySpawner.js`: 所有 `spawn*()` 用 `acquireFromPool()` 替代 `Bodies.circle`
+- `DevourSystem.js`: `removeEntity()` 用 `releaseToPool()` 替代 `World.remove + splice`
+- `main.js`: 实体裁剪(cullDist > 2000)用 `releaseToPool()`; `resetGame()` 调用 `clearPool()`
+
+**复用流程**: `acquireFromPool` → 池中有则 `setPosition + scale + 属性重置 + World.add`, 池空则新建 `Bodies.circle` → 归还时 `World.remove` 后 push 回数组
 
 ## 关键约定
 
@@ -149,11 +209,14 @@ AISystem 和 EntitySpawner 从 `game.aiDetectionRange`/`aiChaseProbability`/`aiM
 | 难度 | `spawnIntervalDecay: 0.055`, `detectionPerLevel: 16`, `chasePerLevel: 0.008` |
 | 技能 | speedBoost(multiplier 2.5, 耗蓝0.7/帧, 过热90帧), shield(3000ms, mana 30, knockback 15), attract(范围400, 耗蓝1.2/帧, 拉速1.5, 过热120帧) |
 | 蓝量 | `manaMax: 100`, `manaRegen: 0.12/帧` |
+| 轮盘 | `wheelControl: { radius: 100, handleRadius: 16, deadzoneRatio: 0.15 }` |
+| 呼吸 | `breathing: { amplitude: 0.015, speedMin: 3.0, speedMax: 1.2 }` |
+| 音效 | `sound: { enabled: true, masterVolume: 0.5 }` |
+| 进化 | `evolutionDuration: 2000`(ms) |
 
 ## 当前实际状态
 
-- ✅ Canvas 渲染(自定义)、有界地图+相机跟随、velocity 驱动移动、吞噬成长、AI 行为(逃跑/追逐)、进化阶段+图片(损坏图片 fallback 纯色)、技能系统(Q加速(按住)/W水泡护盾(免疫+弹开)/E吸引(按住)) + 蓝条+过热冷却UI、HUD、等级提升进化动画+禁操+无敌+特效、4场地系统(自动转换/清场重生/背景渐变/文字提示)、玩家永久3D大气包围效果、Q加速拖尾特效、W水泡护盾视觉、5维度难度递进、星图图鉴(24常规+5隐藏星+谜语)
-- ❌ 音效系统、小地图、引力扭曲效果、对象池
+- ✅ Canvas 渲染(自定义)、有界地图+相机跟随、velocity 驱动移动、吞噬成长、AI 行为(逃跑/追逐)、进化阶段+图片、技能系统(Q加速(按住)/W水泡护盾(免疫+弹开)/E吸引(按住)) + 蓝条+过热冷却UI、HUD、等级提升进化动画+禁操+无敌+特效、4场地系统(自动转换/清场重生/背景渐变/文字提示)、玩家永久3D大气包围效果、Q加速拖尾特效、W水泡护盾视觉、5维度难度递进、星图图鉴(24常规+5隐藏星+谜语)、Web Audio 音效引擎(10种合成音效)、游戏存档系统(localStorage 3独立key)、皮肤系统(图鉴换肤+独立持久化)、对象池(Body 复用 减少 GC)、右键轮盘控制(桌面+触屏)、呼吸动画(体积越大越慢)、CORS 配置(vite.config.js)
 
 ## 构建命令
 
@@ -165,3 +228,8 @@ npx vite build # 生产构建
 ## 代码提交规则
 
 - 只有开发者提出来才需要提交
+
+## 代码规范
+
+- 所有代码必须尽可能的复用
+- 所有代码必须考虑性能
