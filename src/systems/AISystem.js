@@ -40,6 +40,8 @@ function cellNeighbors(grid, x, y) {
 export function updateEntities(game) {
   if (!game.entities || game.entities.length === 0) return
 
+  if (!game.entities || game.entities.length === 0) return
+
   const detectionRange = game.aiDetectionRange || gameRules.ai.detectionRange
   const smallThreshold = gameRules.ai.smallSizeThreshold
   const chaseProb = game.aiChaseProbability || gameRules.ai.chaseProbability

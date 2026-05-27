@@ -31,9 +31,14 @@ export function getSpawnPosition(player) {
 
 export function getSpawnSize(player, venue, level) {
   level = level || 1
+export function getSpawnSize(player, venue, level) {
+  level = level || 1
   const playerRadius = player ? player.circleRadius : gameRules.player.initialRadius
   const minSize = gameRules.entities.minSize
   const maxSize = gameRules.entities.maxSize
+  const baseEdibleRatio = gameRules.entities.edibleRatio || 0.45
+  const levelBias = Math.min(gameRules.entities.maxBigBias || 0.6, (level - 1) * (gameRules.entities.levelBigBias || 0.04))
+  const edibleRatio = baseEdibleRatio - levelBias
   const baseEdibleRatio = gameRules.entities.edibleRatio || 0.45
   const levelBias = Math.min(gameRules.entities.maxBigBias || 0.6, (level - 1) * (gameRules.entities.levelBigBias || 0.04))
   const edibleRatio = baseEdibleRatio - levelBias
@@ -47,9 +52,35 @@ export function getSpawnSize(player, venue, level) {
 
   if (Math.random() < edibleRatio) {
     return Math.max(minSize, playerRadius * (0.1 + Math.random() * 0.3))
+    return Math.max(minSize, playerRadius * (0.1 + Math.random() * 0.3))
   } else {
     return Math.max(minSize, Math.min(capMaxSize, playerRadius * (0.7 + Math.random() * 0.6)))
+    return Math.max(minSize, Math.min(capMaxSize, playerRadius * (0.7 + Math.random() * 0.6)))
   }
+}
+
+function getTotalCmForLevel(targetLevel) {
+  let total = 0
+  for (let l = 1; l < targetLevel; l++) {
+    total += gameRules.levels.initialCmPerLevel + (l - 1) * gameRules.levels.cmPerLevelGrowth
+  }
+  return total
+}
+
+function getPredatorCM(player) {
+  const playerLevel = player ? calculateLevel(player.CM || 0) : 1
+  const minLevel = Math.max(2, playerLevel + 1)
+  const maxLevel = Math.max(minLevel, playerLevel + 3)
+  const targetLevel = minLevel + Math.floor(Math.random() * (maxLevel - minLevel + 1))
+
+  const cmMin = getTotalCmForLevel(targetLevel)
+  const cmMax = cmMin + gameRules.levels.initialCmPerLevel + (targetLevel - 1) * gameRules.levels.cmPerLevelGrowth - 1
+  const cm = cmMin + Math.floor(Math.random() * Math.max(1, cmMax - cmMin + 1))
+
+  const minR = gameRules.entities.minPredatorSize || 10
+  const maxR = gameRules.entities.maxPredatorSize || 60
+  const r = Math.max(minR, Math.min(maxR, cmToRadius(cm)))
+  return Math.round(r * gameRules.devour.radiusToCmFactor)
 }
 
 function setRandomVelocity(entity, maxSpeed) {
@@ -75,6 +106,7 @@ export function spawnEntities(engine, entities, player, venue) {
   const count = venue ? venue.robotCount : gameRules.entities.initialRobotCount
 
   for (let i = 0; i < count; i++) {
+    const size = getSpawnSize(player, venue, 1)
     const size = getSpawnSize(player, venue, 1)
     const CM = size * gameRules.devour.radiusToCmFactor
     const actualRadius = cmToRadius(CM)
