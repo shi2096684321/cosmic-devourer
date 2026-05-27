@@ -46,7 +46,7 @@ export function cmToRadius(cm) {
   const playerStartCm = initialRadius * gameRules.devour.radiusToCmFactor
 
   if (cm <= playerStartCm) {
-    return Math.max(gameRules.entities.minSize, cm / gameRules.devour.radiusToCmFactor)
+    return Math.max(gameRules.player.minRenderRadius || 8, cm / gameRules.devour.radiusToCmFactor)
   }
 
   const level = calculateLevel(cm)

@@ -12,6 +12,7 @@ const gameRules = {
   // 玩家初始属性
   player: {
     initialRadius: 14,        // 初始半径
+    minRenderRadius: 8,        // 最小渲染半径（纯显示，不影响逻辑）
     initialSpeed: 0.25,          // 初始移动速度
     maxRadius: 100,            // 最大半径
     invincibilityDuration: 5000, // 初始无敌时间（毫秒）
@@ -169,15 +170,14 @@ const gameRules = {
   // 实体生成规则
   entities: {
     initialRobotCount: 120,    // 初始机器人生成数量
-    minSize: 8,               // 最小实体大小
-    maxSize: 25,              // 最大实体大小
+    minSizeCm: 16,             // 最小实体 CM
+    maxSizeCm: 48,             // 最大实体 CM
     minSpeed: 0.6,            // 最小速度（慢速球，易捕捉）
     maxSpeed: 4.0,            // 最大速度（快速球，有挑战性）
     minSpawnDistance: 150,    // 生成时与玩家的最小距离
     spawnInterval: 900,       // 基础生成间隔（毫秒）
     minSpawnInterval: 350,    // 最小生成间隔（毫秒）
     spawnCountBase: 4,        // 基础生成数量
-    maxEntityCount: 160,       // 最大同时存在的实体数量
     edibleRatio: 0.38,        // 生成可吃球的比例（越低大球越多，难度越高）
     levelBigBias: 0.05,       // 每级增加生成大球的概率（0.05=每级+5%）
     maxBigBias: 0.65,         // 大球概率上限
@@ -328,6 +328,7 @@ const gameRules = {
         entityCmMin: 0,
         entityCmMax: 25,
         robotCount: 120,
+        maxRobotCount: 120,
         bgColor: '#000011',
         nebulaHue: 220,
         nebulaIntensity: 0.04,
@@ -347,6 +348,7 @@ const gameRules = {
         entityCmMin: 0,
         entityCmMax: 45,
         robotCount: 100,
+        maxRobotCount: 100,
         bgColor: '#020015',
         nebulaHue: 40,
         nebulaIntensity: 0.06,
@@ -366,6 +368,7 @@ const gameRules = {
         entityCmMin: 0,
         entityCmMax: 65,
         robotCount: 80,
+        maxRobotCount: 80,
         bgColor: '#020010',
         nebulaHue: 280,
         nebulaIntensity: 0.08,
@@ -383,6 +386,7 @@ const gameRules = {
         entityCmMin: 0,
         entityCmMax: 90,
         robotCount: 60,
+        maxRobotCount: 60,
         bgColor: '#030008',
         nebulaHue: 340,
         nebulaIntensity: 0.10,

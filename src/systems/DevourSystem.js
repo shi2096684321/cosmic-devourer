@@ -74,8 +74,19 @@ export function checkDevour(game, eater, prey) {
   }
 }
 
-export function checkEntityDevour(engine, entities, eater, prey) {
-  eater.CM += prey.CM * gameRules.devour.cmGainFactor
+export function checkEntityDevour(game, eater, prey) {
+  const venueIdx = game.currentVenueIndex
+  const venue = venueIdx != null ? gameRules.venues.list[Math.min(venueIdx, gameRules.venues.list.length - 1)] : null
+  const maxCm = venue ? venue.entityCmMax : Infinity
+
+  if (eater.CM >= maxCm) return
+
+  let cmGain = prey.CM * gameRules.devour.cmGainFactor
+  if (eater.CM + cmGain > maxCm) {
+    cmGain = maxCm - eater.CM
+  }
+
+  eater.CM += cmGain
 
   const newRadius = cmToRadius(eater.CM)
 
@@ -85,5 +96,5 @@ export function checkEntityDevour(engine, entities, eater, prey) {
     eater.circleRadius = newRadius
   }
 
-  removeEntity(engine.world, entities, prey)
+  removeEntity(game.engine.world, game.entities, prey)
 }

@@ -29,27 +29,32 @@ export function getSpawnPosition(player) {
   }
 }
 
-export function getSpawnSize(player, venue, level) {
+export function getSpawnCM(player, venue, level) {
   level = level || 1
-  const playerRadius = player ? player.circleRadius : gameRules.player.initialRadius
-  const minSize = gameRules.entities.minSize
-  const maxSize = gameRules.entities.maxSize
+  const playerCm = player ? (player.CM || player.circleRadius * gameRules.devour.radiusToCmFactor) : 0
+  const minCm = gameRules.entities.minSizeCm
+  let maxCm = gameRules.entities.maxSizeCm
+
+  if (venue && venue.entityCmMax) {
+    maxCm = Math.min(maxCm, venue.entityCmMax)
+  }
+
   const baseEdibleRatio = gameRules.entities.edibleRatio || 0.45
   const levelBias = Math.min(gameRules.entities.maxBigBias || 0.6, (level - 1) * (gameRules.entities.levelBigBias || 0.04))
   const edibleRatio = baseEdibleRatio - levelBias
 
-  let capMaxSize = maxSize
-  if (venue) {
-    const maxEntityCm = venue.entityCmMax
-    const maxFromCm = maxEntityCm * gameRules.devour.cmToRadiusFactor
-    capMaxSize = Math.min(maxSize, maxFromCm)
+  let cm
+  if (Math.random() < edibleRatio) {
+    cm = Math.max(minCm, playerCm * (0.1 + Math.random() * 0.3))
+  } else {
+    cm = Math.max(minCm, Math.min(maxCm, playerCm * (0.7 + Math.random() * 0.6)))
   }
 
-  if (Math.random() < edibleRatio) {
-    return Math.max(minSize, playerRadius * (0.1 + Math.random() * 0.3))
-  } else {
-    return Math.max(minSize, Math.min(capMaxSize, playerRadius * (0.7 + Math.random() * 0.6)))
+  if (venue && venue.entityCmMax) {
+    cm = Math.min(cm, venue.entityCmMax)
   }
+
+  return Math.floor(cm)
 }
 
 function setRandomVelocity(entity, maxSpeed) {
@@ -74,8 +79,7 @@ export function spawnEntities(engine, entities, player, venue) {
   const count = venue ? venue.robotCount : gameRules.entities.initialRobotCount
 
   for (let i = 0; i < count; i++) {
-    const size = getSpawnSize(player, venue, 1)
-    const CM = size * gameRules.devour.radiusToCmFactor
+    const CM = getSpawnCM(player, venue, 1)
     const actualRadius = cmToRadius(CM)
     const pos = getSpawnPosition(player)
     const entity = acquireFromPool(engine, entities, {
@@ -99,9 +103,7 @@ export function respawnForVenue(engine, entities, player, venue) {
   const robotConfig = gameRules.appearance.robot
 
   for (let i = 0; i < venue.robotCount; i++) {
-    const size = getSpawnSize(player, venue)
-    const CM = Math.max(gameRules.entities.minSize * gameRules.devour.radiusToCmFactor,
-      size * gameRules.devour.radiusToCmFactor)
+    const CM = getSpawnCM(player, venue)
     const actualRadius = cmToRadius(CM)
     const pos = getSpawnPosition(player)
     const entity = acquireFromPool(engine, entities, {
@@ -116,8 +118,7 @@ export function respawnForVenue(engine, entities, player, venue) {
 
 export function spawnSmallEntity(engine, entities, player, venue) {
   const robotConfig = gameRules.appearance.robot
-  const size = getSpawnSize(player, venue)
-  const CM = size * gameRules.devour.radiusToCmFactor
+  const CM = getSpawnCM(player, venue)
   const actualRadius = cmToRadius(CM)
   const pos = getSpawnPosition(player)
   const entity = acquireFromPool(engine, entities, {
@@ -132,7 +133,9 @@ export function spawnSmallEntity(engine, entities, player, venue) {
 export function checkAndSpawnEntities(game) {
   if (!game.player) return
 
-  const maxEntities = gameRules.entities.maxEntityCount || 200
+  const venueList = gameRules.venues.list
+  const venue = venueList[Math.min(game.currentVenueIndex || 0, venueList.length - 1)]
+  const maxEntities = venue ? (venue.maxRobotCount || venue.robotCount) : gameRules.entities.initialRobotCount
   const currentEntityCount = game.entities.filter(e => e.label === 'robot').length
   if (currentEntityCount >= maxEntities) {
     game.lastSpawnTime = Date.now()
@@ -148,14 +151,10 @@ export function checkAndSpawnEntities(game) {
   const worldW = gameRules.world.width
   const worldH = gameRules.world.height
 
-  const venueList = gameRules.venues.list
-  const venue = venueList[Math.min(game.currentVenueIndex || 0, venueList.length - 1)]
-
   for (let i = 0; i < spawnCount; i++) {
     if (game.entities.filter(e => e.label === 'robot').length >= maxEntities) break
 
-    const size = getSpawnSize(game.player, venue, game.currentLevel || 1)
-    const CM = size * gameRules.devour.radiusToCmFactor
+    const CM = getSpawnCM(game.player, venue, game.currentLevel || 1)
     const actualRadius = cmToRadius(CM)
 
     const angle = Math.random() * Math.PI * 2

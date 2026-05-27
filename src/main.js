@@ -728,19 +728,19 @@ function boundBounce(body) {
 
   if (p.x - r < 0) {
     Matter.Body.setPosition(body, { x: r, y: p.y })
-    if (v.x <= 0) Matter.Body.setVelocity(body, { x: Math.abs(v.x) + 1, y: v.y })
+    if (v.x < 0) Matter.Body.setVelocity(body, { x: -v.x, y: v.y })
   }
   if (p.x + r > w) {
     Matter.Body.setPosition(body, { x: w - r, y: p.y })
-    if (v.x >= 0) Matter.Body.setVelocity(body, { x: -Math.abs(v.x) - 1, y: v.y })
+    if (v.x > 0) Matter.Body.setVelocity(body, { x: -v.x, y: v.y })
   }
   if (p.y - r < 0) {
     Matter.Body.setPosition(body, { x: p.x, y: r })
-    if (v.y <= 0) Matter.Body.setVelocity(body, { y: Math.abs(v.y) + 1, x: v.x })
+    if (v.y < 0) Matter.Body.setVelocity(body, { y: -v.y, x: v.x })
   }
   if (p.y + r > h) {
     Matter.Body.setPosition(body, { x: p.x, y: h - r })
-    if (v.y >= 0) Matter.Body.setVelocity(body, { y: -Math.abs(v.y) - 1, x: v.x })
+    if (v.y > 0) Matter.Body.setVelocity(body, { y: -v.y, x: v.x })
   }
 }
 

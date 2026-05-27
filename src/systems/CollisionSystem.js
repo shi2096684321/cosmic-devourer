@@ -73,9 +73,9 @@ export function checkCollisions(game) {
         if (!shouldCheckCollision(a, b, distance)) continue
 
         if (a.circleRadius >= b.circleRadius * gameRules.devour.sizeRatio) {
-          checkEntityDevour(game.engine, game.entities, a, b)
+          checkEntityDevour(game, a, b)
         } else if (b.circleRadius >= a.circleRadius * gameRules.devour.sizeRatio) {
-          checkEntityDevour(game.engine, game.entities, b, a)
+          checkEntityDevour(game, b, a)
         }
       }
     }
