@@ -69,11 +69,7 @@ export function checkCollisions(game) {
         const dx = a.position.x - b.position.x
         const dy = a.position.y - b.position.y
         const distance = Math.sqrt(dx * dx + dy * dy)
-        const dx = a.position.x - b.position.x
-        const dy = a.position.y - b.position.y
-        const distance = Math.sqrt(dx * dx + dy * dy)
 
-        if (!shouldCheckCollision(a, b, distance)) continue
         if (!shouldCheckCollision(a, b, distance)) continue
 
         if (a.circleRadius >= b.circleRadius * gameRules.devour.sizeRatio) {
