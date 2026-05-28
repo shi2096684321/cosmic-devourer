@@ -11,6 +11,7 @@ description: "星空吃吃吃：吞噬进化 (Cosmic Devourer) - 太空题材吞
 
 - `index.html` → `src/main.js` (class `CosmicDevourer`)
 - 游戏循环: `tickDifficulty` → `handleKeyboardMovement` → `updateEntities(AI)` → `checkAndSpawnEntities` → 冷却tick → `tickBoost` → `tickAttract` → 蓝量恢复 → `Engine.update(1000/60)` → 进化计时 → 边界钳制 → `checkCollisions` → `renderImages` → `autoSave`(每10秒)
+- 主循环通过 `requestAnimationFrame(timestamp)` 计算 `dt`（秒），传入 AI 系统实现帧率无关的运动
 - 图鉴打开时: `tickCollection` → `renderCollectionIfDirty`（暂停世界更新）
 - Matter.js 用于物理计算(velocity → 位置推导), **不使用** Matter.js 内置 Render 渲染器
 
@@ -31,7 +32,7 @@ description: "星空吃吃吃：吞噬进化 (Cosmic Devourer) - 太空题材吞
 
 **碰撞隔离**: 所有实体 `collisionFilter: { category: xxx, mask: 0 }`。Matter.js 不解析碰撞（不弹开），允许实体自由重叠穿过，吞噬逻辑由 CollisionSystem 的手动覆盖检测接管。
 
-**玩家的移动**: WASD/箭头键设置方向 velocity，鼠标点击设置一次性方向 velocity。速度随体积指数衰减 `t^1.5` 曲线（前期几乎不掉速，后 25% 体积才骤降）。Q 按住加速 2.5 倍速。
+**玩家的移动**: WASD/箭头键设置方向 velocity，鼠标点击设置一次性方向 velocity。速度随体积衰减 `t^1` 曲线（线性衰减）。Q 按住加速 2.5 倍速。机器人速度与玩家共用同一套速度衰减参数。
 
 ## 文件分工
 
@@ -41,7 +42,7 @@ description: "星空吃吃吃：吞噬进化 (Cosmic Devourer) - 太空题材吞
 | `src/main.js` | 游戏主类, 初始化, gameLoop(含边界钳制 + 蓝量恢复 + 冷却tick), resetGame |
 | `src/entities/Player.js` | `createPlayer()`(世界中心生成), `handleKeyboardMovement()`(velocity 驱动) |
 | `src/entities/EntitySpawner.js` | `spawnEntities()`, `checkAndSpawnEntities()`, `spawnSmallEntity()`(世界坐标生成) |
-| `src/systems/AISystem.js` | AI 行为: `updateEntities()`, `updatePredatorAI()`, `updateMediumAI()`, `randomWalk()`(velocity 驱动) |
+| `src/systems/AISystem.js` | AI 行为: `updateEntities()`, `updateRobotAI()`, `randomWalk()`(velocity 驱动+dt 帧率无关), 空间哈希寻路, `initRobotSpeed()`/`recalcRobotSpeed()` 速度管理 |
 | `src/systems/CollisionSystem.js` | 碰撞检测(cover/touch 模式), 玩家碰撞, AI 碰撞(手动距离判断) |
 | `src/systems/DevourSystem.js` | `checkDevour()`(玩家吞噬), `checkEntityDevour()`(AI 吞噬), CM增长+scale |
 | `src/systems/LevelSystem.js` | `calculateLevel(CM)`, `cmToRadius(CM)`, `getTierConfig(CM)`, `getTierName(CM)` |
@@ -90,17 +91,13 @@ description: "星空吃吃吃：吞噬进化 (Cosmic Devourer) - 太空题材吞
 
 ## 难度递进系统
 
-`tickDifficulty()` 每帧根据 `calculateLevel(player.CM)` 计算 5 个动态参数写入 `game` 对象：
+`tickDifficulty()` 每帧根据 `calculateLevel(player.CM)` 计算动态参数写入 `game` 对象：
 
 | 维度 | 初始值(Lv.1) | 终点(Lv.24) | 公式 |
 |------|:---:|:---:|------|
-| 生成间隔 | 1000ms | 250ms | `1000×(1-level×0.055)` 下限250 |
-| AI 检测范围 | 400px | 784px | `400+level×16` |
-| 追逐概率 | 10% | 28% | `0.10+level×0.008` 上限35% |
-| 实体速度上限 | 0.50 | 0.33 | `0.15+level×0.008` |
-| 掠食者速度倍率 | ×1.00 | ×1.13 | `1+level×0.057` |
-
-AISystem 和 EntitySpawner 从 `game.aiDetectionRange`/`aiChaseProbability`/`aiMaxSpeed`/`predatorSpeedMult` 读取动态值。
+| 生成间隔 | 900ms | 350ms | `900×(1-level×0.065)` 下限350 |
+| AI 检测范围 | 600px | ~1128px | `600+level×22` |
+| 追逐概率 | 25% | ~55% | `0.25+level×0.0125` |
 
 ## 场地系统（4 星系）
 
@@ -181,13 +178,15 @@ AISystem 和 EntitySpawner 从 `game.aiDetectionRange`/`aiChaseProbability`/`aiM
 - `DevourSystem.js`: `removeEntity()` 用 `releaseToPool()` 替代 `World.remove + splice`
 - `main.js`: 实体裁剪(cullDist > 2000)用 `releaseToPool()`; `resetGame()` 调用 `clearPool()`
 
-**复用流程**: `acquireFromPool` → 池中有则 `setPosition + scale + 属性重置 + World.add`, 池空则新建 `Bodies.circle` → 归还时 `World.remove` 后 push 回数组
+**复用流程**: `acquireFromPool` → 池中有则 `setPosition + scale + 属性重置（含 _speedRatio/_targetSpeed/_aiLock 清理） + World.add`, 池空则新建 `Bodies.circle` → 归还时 `World.remove` 后 push 回数组
 
 ## 关键约定
 
 - **所有配置从 `game_rules.js` 读取**, 不要硬编码数值
-- **实体属性**: `.circleRadius`, `.CM`, `.position`, `.label`('player'/'entity'/'predator')
-- **移动**: 玩家和 AI 都用 `Body.setVelocity` 驱动, `Engine.update` 推导位置, **不再用 setPosition 覆盖**
+- **实体属性**: `.circleRadius`, `.CM`, `.position`, `.label`('player'/'robot'), `._targetSpeed`, `._speedRatio`, `._aiLock`
+- **AI 判断**: 统一使用 CM 而非半径进行大小比较和威胁判定；威胁检测 100% 逃跑，猎物追逐受 chaseProb 概率控制
+- **移动**: 玩家和 AI 都用 `Body.setVelocity` 驱动, `Engine.update` 推导位置, 机器人速度与玩家共用同一套衰减参数
+- **速度**: 机器人速度通过 `initRobotSpeed` 在生成时固定，`recalcRobotSpeed` 在吞噬时重算；`lerpVelocity`/`clampSpeed` 使用 dt 帧率解耦
 - **碰撞**: `collisionFilter.mask = 0` 禁用 Matter.js 碰撞解析, 吞噬由 CollisionSystem 手动处理
 - **吞噬**: CM += 猎物CM × 0.3; 半径走 `cmToRadius()`; 玩家和 AI 吞噬走同一个函数
 - **渲染**: 世界坐标 → 屏幕坐标 = `entity.position - camera`, camera = player.position - screenCenter
@@ -200,13 +199,13 @@ AISystem 和 EntitySpawner 从 `game.aiDetectionRange`/`aiChaseProbability`/`aiM
 |------|----------|
 | 世界 | `world.width/height` = 8000 |
 | 玩家 | `initialRadius: 7`, `maxRadius: 100` |
-| 移动 | `playerSpeed: 4`, `minPlayerSpeed: 1`, `speedCurveExponent: 1.5` |
-| 实体 | `initialCount: 120`, `predatorCount: 3`, `minSize: 3`, `edibleRatio: 0.85` |
+| 移动 | `playerSpeed: 4`, `minPlayerSpeed: 3`, `speedCurveExponent: 1` |
+| 实体 | `initialRobotCount: 120`, `minSizeCm: 16`, `maxSizeCm: 48` |
 | 等级 | `initialCmPerLevel: 50`, `radiusPerLevel: 5` |
 | 吞噬 | `sizeRatio: 1.3`, `cmGainFactor: 0.3`, `radiusToCmFactor: 2` |
 | 碰撞 | `detectionMode: 'cover'` |
-| AI | `detectionRange: 400`, `chaseProbability: 0.1` |
-| 难度 | `spawnIntervalDecay: 0.055`, `detectionPerLevel: 16`, `chasePerLevel: 0.008` |
+| AI | `detectionRange: 600`, `chaseProbability: 0.25`, `smallSizeThreshold: 10`(CM) |
+| 难度 | `spawnIntervalDecay: 0.065`, `detectionPerLevel: 22`, `chasePerLevel: 0.0125` |
 | 技能 | speedBoost(multiplier 2.5, 耗蓝0.7/帧, 过热90帧), shield(3000ms, mana 30, knockback 15), attract(范围400, 耗蓝1.2/帧, 拉速1.5, 过热120帧) |
 | 蓝量 | `manaMax: 100`, `manaRegen: 0.12/帧` |
 | 轮盘 | `wheelControl: { radius: 100, handleRadius: 16, deadzoneRatio: 0.15 }` |
@@ -216,7 +215,7 @@ AISystem 和 EntitySpawner 从 `game.aiDetectionRange`/`aiChaseProbability`/`aiM
 
 ## 当前实际状态
 
-- ✅ Canvas 渲染(自定义)、有界地图+相机跟随、velocity 驱动移动、吞噬成长、AI 行为(逃跑/追逐)、进化阶段+图片、技能系统(Q加速(按住)/W水泡护盾(免疫+弹开)/E吸引(按住)) + 蓝条+过热冷却UI、HUD、等级提升进化动画+禁操+无敌+特效、4场地系统(自动转换/清场重生/背景渐变/文字提示)、玩家永久3D大气包围效果、Q加速拖尾特效、W水泡护盾视觉、5维度难度递进、星图图鉴(24常规+5隐藏星+谜语)、Web Audio 音效引擎(10种合成音效)、游戏存档系统(localStorage 3独立key)、皮肤系统(图鉴换肤+独立持久化)、对象池(Body 复用 减少 GC)、右键轮盘控制(桌面+触屏)、呼吸动画(体积越大越慢)、CORS 配置(vite.config.js)
+- ✅ Canvas 渲染(自定义)、有界地图+相机跟随、velocity 驱动移动、吞噬成长、AI 行为(威胁 100% 逃跑/猎物追逐/CM 判断/时间制目标锁定)、进化阶段+图片、技能系统(Q加速(按住)/W水泡护盾(免疫+弹开)/E吸引(按住)) + 蓝条+过热冷却UI、HUD、等级提升进化动画+禁操+无敌+特效、4场地系统(自动转换/清场重生/背景渐变/文字提示)、玩家永久3D大气包围效果、Q加速拖尾特效、W水泡护盾视觉、3维度难度递进(生成间隔/检测范围/追逐概率)、星图图鉴(24常规+5隐藏星+谜语)、Web Audio 音效引擎(10种合成音效)、游戏存档系统(localStorage 3独立key)、皮肤系统(图鉴换肤+独立持久化)、对象池(Body 复用+AI属性清理 减少 GC)、右键轮盘控制(桌面+触屏)、呼吸动画(体积越大越慢)、帧率无关运动(dt 解耦 lerpVelocity/clampSpeed)、机器人速度衰减(与玩家共用同一套参数)
 
 ## 构建命令
 
@@ -236,3 +235,5 @@ npx vite build # 生产构建
 - 所有代码必须添加少量注解, 说明关键逻辑和参数
 - 所有代码必须符合 Matter.js 规范, 不要硬编码数值
 - 使用CM作为逻辑判断的统一单位
+- AI 系统所有运动使用 dt 参数实现帧率无关
+- 速度衰减参数 playerSpeed/minPlayerSpeed/speedCurveExponent 玩家与机器人共用

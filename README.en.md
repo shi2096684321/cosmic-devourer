@@ -38,16 +38,20 @@ You are born in a nebula at the edge of the solar system, no larger than a speck
 
 - CM (Cosmic Mass) is the core growth stat; gain prey CM × 0.3 per devour
 - Radius is calculated via `cmToRadius()` using a 3-segment smooth mapping
-- Movement speed decays exponentially with volume—barely any slowdown early on, sharp drop in late game
+- Movement speed decays linearly with volume (`t^1`); players and robots share the same decay parameters
 
 ### AI Behavior
 
-- **Robots**: Small ones (radius ≤ 5) swim toward the player; larger ones (>5) chase prey / flee threats / wander randomly
+- **Robots**: label `'robot'`, using spatial hash grid (300px) for efficient pathfinding
+  - Small (CM ≤ 10): flee directly if player within detection range
+  - Large (CM > 10): threats (larger) 100% flee; prey (smaller) chase by probability
+  - Target lock is time-based (0.5~1.0s), frame-rate independent
+  - Speed fixed at spawn (`_targetSpeed`), recalculated after devouring, never exceeds limit
 - **Venue Boss**: Appears before each venue transition, relentlessly chases the player, has its own health bar and bullet barrage
 
 ### Difficulty Progression
 
-5 dimensions scale linearly with player level: spawn interval shrinks, AI detection range expands, chase probability rises, speed increases across the board.
+3 dimensions scale linearly with player level: spawn interval shrinks (900ms→350ms), AI detection range expands (600→~1128px), chase probability rises (25%→~55%).
 
 ### Skill System
 
@@ -69,7 +73,7 @@ src/
 │   ├── Player.js       # Player creation + movement
 │   └── EntitySpawner.js # Robot/Boss spawning
 ├── systems/            # Game systems
-│   ├── AISystem.js     # AI behavior (spatial hashing)
+│   ├── AISystem.js     # AI behavior (spatial hashing + dt frame-independent movement + CM threat detection)
 │   ├── CollisionSystem.js # Collision detection + devouring
 │   ├── DevourSystem.js # Devour execution + growth
 │   ├── SkillSystem.js  # Skills (boost/shield/attract)
@@ -89,7 +93,8 @@ src/
 
 - **Custom Rendering**: No Matter.js Render—everything drawn manually on Canvas (3D sphere lighting, nebula backgrounds, particle effects)
 - **Spatial Hashing**: Both AI pathfinding and collision detection use spatial hashing for O(N) performance instead of O(N²)
-- **Object Pooling**: Matter.js Body reuse with a pool cap of 300, reducing GC pressure
+- **Object Pooling**: Matter.js Body reuse with a pool cap of 300, AI properties cleaned on reuse, reducing GC pressure
+- **Frame-independent**: AI steering (lerpVelocity) and damping (clampSpeed) use dt decoupling for consistent behavior at any frame rate
 - **Procedural Audio**: 10 sound effects synthesized via Web Audio API—no external audio files needed
 - **Save System**: 3 independent localStorage keys: game progress / collection / skin
 - **Bounded Map**: 8000×8000 world, camera follows the player, entities bounce at world edges
