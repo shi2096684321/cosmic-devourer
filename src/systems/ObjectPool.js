@@ -33,6 +33,10 @@ export function acquireFromPool(engine, entities, opts) {
     body.damageFlash = undefined
     body.hp = undefined
     body.isInvincible = false
+    body._speedRatio = undefined
+    body._targetSpeed = undefined
+    body._aiLock = undefined
+    body._cachedSpeed = undefined
 
     World.add(engine.world, body)
   } else {

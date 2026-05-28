@@ -76,6 +76,7 @@ class CosmicDevourer {
     this._bossDefeated = false
     this._bossCleared = false
     this._frameCount = 0
+    this._lastFrameTime = 0
     this._bullets = []
     this._bossBullets = []
     this._bossItems = []
@@ -245,6 +246,7 @@ class CosmicDevourer {
     this.lastEatMoment = 0
     this.hasNeverDied = true
     this.lastSwallowTime = 0
+    this._lastFrameTime = 0
     this.mouseScreenPos = null
     this.wheel = null
     this._touchId = null
@@ -427,13 +429,18 @@ class CosmicDevourer {
     updateSkillUI(this)
   }
 
-  gameLoop() {
+  gameLoop(timestamp) {
     if (!this.gameRunning) return
+
+    const now = timestamp || performance.now()
+    const dt = this._lastFrameTime ? Math.min((now - this._lastFrameTime) / 1000, 0.1) : 1 / 60
+    this._lastFrameTime = now
+    this.dt = dt
 
     if (this.collectionOpen) {
       tickCollection(this)
       renderCollectionIfDirty(this)
-      requestAnimationFrame(() => this.gameLoop())
+      requestAnimationFrame((ts) => this.gameLoop(ts))
       return
     }
 
@@ -600,7 +607,7 @@ class CosmicDevourer {
       }
     }
 
-    requestAnimationFrame(() => this.gameLoop())
+    requestAnimationFrame((ts) => this.gameLoop(ts))
   }
 
   spawnBossItem() {

@@ -172,8 +172,8 @@ const gameRules = {
     initialRobotCount: 120,    // 初始机器人生成数量
     minSizeCm: 16,             // 最小实体 CM
     maxSizeCm: 48,             // 最大实体 CM
-    minSpeed: 0.6,            // 最小速度（慢速球，易捕捉）
-    maxSpeed: 4.0,            // 最大速度（快速球，有挑战性）
+    minSpeed: 2,            // 最小速度（最大体积时速度下限）
+    maxSpeed: 4.0,            // 最大速度（最小体积时速度上限）
     minSpawnDistance: 150,    // 生成时与玩家的最小距离
     spawnInterval: 900,       // 基础生成间隔（毫秒）
     minSpawnInterval: 350,    // 最小生成间隔（毫秒）
@@ -187,9 +187,8 @@ const gameRules = {
   // AI 行为规则
   ai: {
     detectionRange: 600,       // AI 检测范围（像素）
-    detectionRange: 600,       // AI 检测范围（像素）
-    smallSizeThreshold: 5,     // 小球阈值（半径 <= 此值视为小球，会逃跑）
-    chaseProbability: 0.1,   // 每帧追逐/逃跑概率（越高反应越快）
+    smallSizeThreshold: 10,    // 小球阈值（CM <= 此值视为小球，会逃跑）
+    chaseProbability: 0.25,   // 每帧追逐/逃跑概率（越高反应越快）
   },
   
   // 难度递进（基于玩家等级线性叠加）
@@ -326,7 +325,6 @@ const gameRules = {
         bossImage: 'src/assets/半人马α星.png',
         minCm: 0,
         entityCmMin: 0,
-        entityCmMax: 25,
         robotCount: 120,
         maxRobotCount: 120,
         bgColor: '#000011',
@@ -346,7 +344,6 @@ const gameRules = {
         bossImage: 'src/assets/M31-1号星.png',
         minCm: 1100,
         entityCmMin: 0,
-        entityCmMax: 45,
         robotCount: 100,
         maxRobotCount: 100,
         bgColor: '#020015',
@@ -366,7 +363,6 @@ const gameRules = {
         bossImage: 'src/assets/M51-1号星.png',
         minCm: 2975,
         entityCmMin: 0,
-        entityCmMax: 65,
         robotCount: 80,
         maxRobotCount: 80,
         bgColor: '#020010',
@@ -384,7 +380,6 @@ const gameRules = {
         bgImage: 'src/assets/涡状星系.png',
         minCm: 5300,
         entityCmMin: 0,
-        entityCmMax: 90,
         robotCount: 60,
         maxRobotCount: 60,
         bgColor: '#030008',
@@ -402,7 +397,7 @@ const gameRules = {
   movement: {
     playerSpeed: 4.0,            // 玩家初始速度
     minPlayerSpeed: 3,         // 玩家达到最大体积时的最低速度
-    speedCurveExponent: 0.6,     // 速度衰减曲线指数(<1=前期平缓后期平缓, =1=线性, >1=前期骤降)
+    speedCurveExponent: 1,     // 速度衰减曲线指数(<1=前期平缓后期平缓, =1=线性, >1=前期骤降)
     baseMoveDistance: 50,
     baseMoveMultiplier: 0.1,
     moveMultiplier: 2,
@@ -437,5 +432,14 @@ const gameRules = {
     masterVolume: 0.5,          // 主音量 0~1
   }
 };
+
+export function getVenueEntityCmMax(venueIndex) {
+  const venues = gameRules.venues.list
+  const next = venues[venueIndex + 1]
+  if (next) return next.minCm - 1
+  const lastEvo = gameRules.evolution[gameRules.evolution.length - 1]
+  if (lastEvo) return lastEvo.cmRequired
+  return 9999
+}
 
 export default gameRules;

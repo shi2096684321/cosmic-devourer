@@ -1,7 +1,8 @@
 import { Body } from 'matter-js'
 import Matter from 'matter-js'
-import gameRules from '../../game_rules.js'
+import gameRules, { getVenueEntityCmMax } from '../../game_rules.js'
 import { cmToRadius } from '../systems/LevelSystem.js'
+import { initRobotSpeed } from '../systems/AISystem.js'
 import { acquireFromPool, releaseAllToPool } from '../systems/ObjectPool.js'
 
 function getViewportMinDist() {
@@ -12,21 +13,41 @@ function getViewportMinDist() {
 }
 
 export function getSpawnPosition(player) {
-  const worldW = gameRules.world.width
-  const worldH = gameRules.world.height
-  const angle = Math.random() * Math.PI * 2
-  const minDist = Math.min(getViewportMinDist(), worldW * 0.5)
-  const maxDist = worldW * 0.7
-  const range = Math.max(200, maxDist - minDist)
-  const distance = minDist + Math.random() * range
-  const cx = player ? player.position.x : worldW / 2
-  const cy = player ? player.position.y : worldH / 2
-  const x = cx + Math.cos(angle) * distance
-  const y = cy + Math.sin(angle) * distance
-  return {
-    x: Math.max(20, Math.min(worldW - 20, x)),
-    y: Math.max(20, Math.min(worldH - 20, y))
-  }
+  const worldW = gameRules.world.width;
+  const worldH = gameRules.world.height;
+  const margin = 20; // 边界留白
+
+  // 玩家坐标，若无玩家则以世界中心为准
+  const cx = player ? player.position.x : worldW / 2;
+  const cy = player ? player.position.y : worldH / 2;
+
+  // 计算玩家到四个边界的距离
+  const distToLeft = cx - margin;
+  const distToRight = worldW - margin - cx;
+  const distToTop = cy - margin;
+  const distToBottom = worldH - margin - cy;
+  const maxPossibleRadius = Math.min(distToLeft, distToRight, distToTop, distToBottom);
+
+  // 动态最小距离（基于视口大小）
+  let minDist = getViewportMinDist(); // 假设返回视口对角线一半等
+  // 确保最小距离不超过最大可能半径
+  minDist = Math.min(minDist, maxPossibleRadius - 10);
+
+  // 最大距离：取玩家到边界距离的 0.8 倍（避免靠边太极限）
+  const maxDist = Math.min(maxPossibleRadius * 0.8, worldW * 0.5);
+  // 确保有效范围
+  const range = Math.max(50, maxDist - minDist);
+  const distance = minDist + Math.random() * range;
+
+  const angle = Math.random() * Math.PI * 2;
+  let x = cx + Math.cos(angle) * distance;
+  let y = cy + Math.sin(angle) * distance;
+
+  // 边界裁剪（此时应该很少触发，但保留安全）
+  x = Math.max(margin, Math.min(worldW - margin, x));
+  y = Math.max(margin, Math.min(worldH - margin, y));
+
+  return { x, y };
 }
 
 export function getSpawnCM(player, venue, level) {
@@ -35,8 +56,10 @@ export function getSpawnCM(player, venue, level) {
   const minCm = gameRules.entities.minSizeCm
   let maxCm = gameRules.entities.maxSizeCm
 
-  if (venue && venue.entityCmMax) {
-    maxCm = Math.min(maxCm, venue.entityCmMax)
+  if (venue) {
+    const idx = gameRules.venues.list.indexOf(venue)
+    const venueMaxCm = getVenueEntityCmMax(idx >= 0 ? idx : 0)
+    maxCm = Math.min(maxCm, venueMaxCm)
   }
 
   const baseEdibleRatio = gameRules.entities.edibleRatio || 0.45
@@ -47,20 +70,16 @@ export function getSpawnCM(player, venue, level) {
   if (Math.random() < edibleRatio) {
     cm = Math.max(minCm, playerCm * (0.1 + Math.random() * 0.3))
   } else {
-    cm = Math.max(minCm, Math.min(maxCm, playerCm * (0.7 + Math.random() * 0.6)))
-  }
-
-  if (venue && venue.entityCmMax) {
-    cm = Math.min(cm, venue.entityCmMax)
+    cm = Math.max(minCm, Math.min(maxCm, playerCm * (0.7 + Math.random() * 1.3)))
   }
 
   return Math.floor(cm)
 }
 
 function setRandomVelocity(entity, maxSpeed) {
-  const ms = maxSpeed || gameRules.entities.maxSpeed
+  initRobotSpeed(entity)
   const angle = Math.random() * Math.PI * 2
-  const speed = Math.random() * (ms - gameRules.entities.minSpeed) + gameRules.entities.minSpeed
+  const speed = entity._targetSpeed
   Body.setVelocity(entity, { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed })
 }
 

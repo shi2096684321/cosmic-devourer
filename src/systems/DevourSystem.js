@@ -1,9 +1,10 @@
 import { Body } from 'matter-js'
-import gameRules from '../../game_rules.js'
+import gameRules, { getVenueEntityCmMax } from '../../game_rules.js'
 import { cmToRadius, calculateLevel } from './LevelSystem.js'
 import { spawnSmallEntity } from '../entities/EntitySpawner.js'
 import { SoundSystem } from './SoundSystem.js'
 import { releaseToPool } from './ObjectPool.js'
+import { recalcRobotSpeed } from './AISystem.js'
 
 function removeEntity(world, entities, prey) {
   releaseToPool(world, entities, prey)
@@ -76,8 +77,7 @@ export function checkDevour(game, eater, prey) {
 
 export function checkEntityDevour(game, eater, prey) {
   const venueIdx = game.currentVenueIndex
-  const venue = venueIdx != null ? gameRules.venues.list[Math.min(venueIdx, gameRules.venues.list.length - 1)] : null
-  const maxCm = venue ? venue.entityCmMax : Infinity
+  const maxCm = venueIdx != null ? getVenueEntityCmMax(venueIdx) : Infinity
 
   if (eater.CM >= maxCm) return
 
@@ -95,6 +95,8 @@ export function checkEntityDevour(game, eater, prey) {
     Body.scale(eater, scaleFactor, scaleFactor)
     eater.circleRadius = newRadius
   }
+
+  recalcRobotSpeed(eater)
 
   removeEntity(game.engine.world, game.entities, prey)
 }

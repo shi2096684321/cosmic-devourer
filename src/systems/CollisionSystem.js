@@ -25,16 +25,42 @@ function spatialHash(entities) {
   return grid
 }
 
+function cellNeighbors(grid, x, y) {
+  const cx = Math.floor(x / CELL_SIZE)
+  const cy = Math.floor(y / CELL_SIZE)
+  const all = []
+  const added = new Set()
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const cell = grid[`${cx + dx},${cy + dy}`]
+      if (cell) {
+        for (const e of cell) {
+          if (!added.has(e.id)) {
+            added.add(e.id)
+            all.push(e)
+          }
+        }
+      }
+    }
+  }
+  return all
+}
+
 export function checkCollisions(game) {
   if (!game.player) return
 
-  for (let i = 0; i < game.entities.length; i++) {
-    const other = game.entities[i]
+  const grid = spatialHash(game.entities)
+  const px = game.player.position.x
+  const py = game.player.position.y
+  const playerNeighbors = cellNeighbors(grid, px, py)
+
+  for (let i = 0; i < playerNeighbors.length; i++) {
+    const other = playerNeighbors[i]
     if (!other || !other.position) continue
     if (other.label !== 'robot') continue
 
-    const dx = game.player.position.x - other.position.x
-    const dy = game.player.position.y - other.position.y
+    const dx = px - other.position.x
+    const dy = py - other.position.y
     const distance = Math.sqrt(dx * dx + dy * dy)
 
     if (!shouldCheckCollision(game.player, other, distance)) continue
@@ -55,8 +81,6 @@ export function checkCollisions(game) {
       game.updatePlayerInfo()
     }
   }
-
-  const grid = spatialHash(game.entities)
   for (const key in grid) {
     const cell = grid[key]
     if (cell.length < 2) continue
